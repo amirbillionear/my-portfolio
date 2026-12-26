@@ -1,0 +1,6 @@
+{
+  "name": "کای رن — طراح موشن و برند",
+  "description": "کای رن طراح موشن و هویت بصری است؛ کره‌ای چرخان از وب‌سایت‌های تعاملی، فهرست گزیده پروژه‌ها و صفحه استودیو.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
