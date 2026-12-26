@@ -6,7 +6,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: block;
-  src: url("/fonts/PeydaWeb-Regular.woff2") format("woff2");
+  src: url("/my-portfolio/fonts/PeydaWeb-Regular.woff2") format("woff2");
 }
 
 @font-face {
@@ -14,7 +14,7 @@
   font-style: normal;
   font-weight: 500;
   font-display: block;
-  src: url("/fonts/PeydaWeb-Medium.woff2") format("woff2");
+  src: url("/my-portfolio/fonts/PeydaWeb-Medium.woff2") format("woff2");
 }
 
 @font-face {
@@ -22,7 +22,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: block;
-  src: url("/fonts/PeydaWeb-SemiBold.woff2") format("woff2");
+  src: url("/my-portfolio/fonts/PeydaWeb-SemiBold.woff2") format("woff2");
 }
 
 @font-face {
@@ -30,7 +30,7 @@
   font-style: normal;
   font-weight: 300;
   font-display: block;
-  src: url("/fonts/DoranFaNum-Light.woff2") format("woff2");
+  src: url("/my-portfolio/fonts/DoranFaNum-Light.woff2") format("woff2");
 }
 
 @font-face {
@@ -38,7 +38,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: block;
-  src: url("/fonts/DoranFaNum-Regular.woff2") format("woff2");
+  src: url("/my-portfolio/fonts/DoranFaNum-Regular.woff2") format("woff2");
 }
 
 :root {
