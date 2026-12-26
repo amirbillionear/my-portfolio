@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
 import {
-  hardenWebGLContext,
+  createSafeWebGLRenderer,
   isSoftwareGlContext,
   isTouchDevice,
   prefersReducedMotion,
@@ -217,10 +217,11 @@ function wrapTextLines(
 export class AboutView {
   private container: HTMLElement;
   private cb: AboutCallbacks;
-  private renderer: THREE.WebGLRenderer;
-  private scene: THREE.Scene;
-  private camera: THREE.PerspectiveCamera;
-  private bgTarget: THREE.WebGLRenderTarget;
+  private renderer: THREE.WebGLRenderer | null = null;
+  private fallbackEl: HTMLElement | null = null;
+  private scene!: THREE.Scene;
+  private camera!: THREE.PerspectiveCamera;
+  private bgTarget!: THREE.WebGLRenderTarget;
 
   private botGroup = new THREE.Group();
   private botPivot = new THREE.Group();
@@ -228,7 +229,7 @@ export class AboutView {
   private leftEye: THREE.Mesh | null = null;
   private rightEye: THREE.Mesh | null = null;
   private botMeshes: THREE.Mesh[] = [];
-  private lensDisc: THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMaterial>;
+  private lensDisc!: THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMaterial>;
   private textGroup = new THREE.Group();
   private headlineGroup = new THREE.Group();
   private sharedGeo = new THREE.PlaneGeometry(1, 1);
@@ -331,13 +332,16 @@ export class AboutView {
   constructor(container: HTMLElement, cb: AboutCallbacks) {
     this.container = container;
     this.cb = cb;
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+    this.renderer = createSafeWebGLRenderer({
       alpha: false,
-      powerPreference: 'default',
+      antialias: true,
     });
+    if (!this.renderer) {
+      this.buildFallbackUI();
+      return;
+    }
+
     const gl = this.renderer.getContext();
-    hardenWebGLContext(gl);
     this.isSoftwareGl = isSoftwareGlContext(gl);
     this.dpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -384,6 +388,81 @@ export class AboutView {
     this.scheduleNextBlink();
   }
 
+  private buildFallbackUI(): void {
+    const wrap = document.createElement('div');
+    wrap.className = 'kr-fb-scroll';
+    wrap.style.touchAction = 'pan-y';
+
+    const hero = document.createElement('div');
+    hero.className = 'kr-fb-about-hero';
+    hero.innerHTML = `
+      <h1 class="kr-fb-about-title">
+        تبدیل سیستم‌های آرام به<br />
+        حرکتی دقیق، پویا و بی‌وقفه<br />
+        موشن™ ماندگار در ذهن‌ها.
+      </h1>
+      <p class="kr-fb-about-sub">در حال حاضر در <span>استودیو نورث‌فولد®</span></p>
+    `;
+    wrap.appendChild(hero);
+
+    const grid = document.createElement('div');
+    grid.className = 'kr-fb-stops';
+
+    const entries: Array<{ head: string; body: string }> = [
+      { head: 'موشن', body: 'فیلم‌های محصول، موشن رابط کاربری و حلقه‌های سه‌بعدی که محصول را در چند ثانیه روایت می‌کنند.' },
+      { head: 'تعاملی', body: 'وب‌سایت‌های WebGL · داستان‌های اسکرولی · توسعه خلاقانه · نمونه‌سازی سریع' },
+      { head: 'بخش یک · مهارت', body: 'ابزارها هر فصل تغییر می‌کنند، اما عادت به تمام کردن کارها هیچ‌گاه دیر نمی‌رسد.' },
+      { head: 'یادداشت استودیو، ۱۴۰۳', body: '«شلوغ بودن آسان است؛ آرامش نیازمند هنر است.»' },
+      { head: 'افتخارات', body: '۰۶ سایت برتر روز · ۰۳ جایزه موشن · ۰۲ داوری تایپوگرافی · ۱۴ سال تجربه موشن' },
+      { head: 'هویت', body: 'سیستم‌های برند و کارگردانی تایپ که در حرکت به اندازه سکون درخشان‌اند.' },
+      { head: 'بخش دو · ریتم', body: 'رابط‌های کاربری موسیقی قابل لمس‌اند؛ زمان‌بندی حس یک صفحه را می‌سازد.' },
+      { head: 'مشتریان منتخب', body: 'هالدن · اوارو · ولمو لبز · فیلدهاوس · مارلو بایکس' },
+      { head: 'یادداشت استودیو، ۱۴۰۴', body: '«عمداً چیزی را بشکنید، سپس بهترین بخش آن را نگه دارید.»' },
+    ];
+
+    for (const entry of entries) {
+      const box = document.createElement('div');
+      box.className = 'kr-fb-stop';
+      const h = document.createElement('span');
+      h.className = 'kr-fb-stop-head';
+      h.textContent = entry.head;
+      const p = document.createElement('p');
+      p.className = 'kr-fb-stop-body';
+      p.textContent = entry.body;
+      box.appendChild(h);
+      box.appendChild(p);
+      grid.appendChild(box);
+    }
+
+    const contact = document.createElement('div');
+    contact.className = 'kr-fb-stop';
+    const ch = document.createElement('span');
+    ch.className = 'kr-fb-stop-head';
+    ch.textContent = 'تماس';
+    const mail = document.createElement('a');
+    mail.className = 'kr-fb-stop-link';
+    mail.href = 'mailto:hello@krst.example';
+    mail.textContent = '← hello@krst.example';
+    const proj = document.createElement('button');
+    proj.type = 'button';
+    proj.className = 'kr-fb-stop-link';
+    proj.textContent = '← مشاهده فهرست کامل آثار';
+    proj.addEventListener('click', () => this.cb.onNavigateProjects());
+    const note = document.createElement('span');
+    note.className = 'kr-fb-stop-head';
+    note.textContent = 'رزرو پروژه از دی‌ماه';
+    contact.appendChild(ch);
+    contact.appendChild(mail);
+    contact.appendChild(proj);
+    contact.appendChild(note);
+    grid.appendChild(contact);
+
+    wrap.appendChild(grid);
+    this.container.appendChild(wrap);
+    this.fallbackEl = wrap;
+    this.cb.onScrollHintState('fade');
+  }
+
   private registerTimer(id: number): number {
     this.timers.push(id);
     return id;
@@ -400,7 +479,7 @@ export class AboutView {
   }
 
   private buildEnvironment(): void {
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const pmrem = new THREE.PMREMGenerator(this.renderer!);
     pmrem.compileEquirectangularShader();
 
     const envScene = new THREE.Scene();
@@ -1367,6 +1446,7 @@ export class AboutView {
   }
 
   private bindEvents(): void {
+    if (!this.renderer) return;
     const el = this.renderer.domElement;
     window.addEventListener('resize', this.onResizeBound);
     window.addEventListener('pointermove', this.onPointerMoveBound);
@@ -1467,6 +1547,7 @@ export class AboutView {
   }
 
   private hitTestBot(clientX: number, clientY: number): THREE.Intersection | null {
+    if (!this.renderer) return null;
     const rect = this.renderer.domElement.getBoundingClientRect();
     _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -1583,7 +1664,7 @@ export class AboutView {
   }
 
   private renderFrame = (now = performance.now()): void => {
-    if (!this.active || this.disposed) return;
+    if (!this.active || this.disposed || !this.renderer) return;
 
     const dt = this.lastTime ? Math.min(0.05, (now - this.lastTime) / 1000) : 0.016;
     this.lastTime = now;
@@ -1679,7 +1760,7 @@ export class AboutView {
     }
 
     // Hover raycast & glow
-    if (this.pointerMoved) {
+    if (this.pointerMoved && this.renderer) {
       this.pointerMoved = false;
       const botHit = this.hitTestBot(this.pointerX, this.pointerY);
       if (botHit && this.revealValue.value >= 0.8) {
@@ -1738,7 +1819,7 @@ export class AboutView {
   }
 
   public start(): void {
-    if (this.active || this.disposed) return;
+    if (this.active || this.disposed || !this.renderer) return;
     this.active = true;
     this.lastTime = 0;
     this.lastActivityTime = performance.now();
@@ -1782,6 +1863,7 @@ export class AboutView {
   }
 
   public resize(): void {
+    if (!this.renderer) return;
     this.vw = window.innerWidth;
     this.vh = window.innerHeight;
     this.dpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
@@ -1827,6 +1909,16 @@ export class AboutView {
     }
     for (const t of this.timers) window.clearTimeout(t);
     this.timers.length = 0;
+
+    if (this.fallbackEl) {
+      this.fallbackEl.remove();
+      this.fallbackEl = null;
+    }
+
+    if (!this.renderer) {
+      this.sharedGeo.dispose();
+      return;
+    }
 
     const el = this.renderer.domElement;
     window.removeEventListener('resize', this.onResizeBound);

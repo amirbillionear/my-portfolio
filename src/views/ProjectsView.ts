@@ -5,9 +5,9 @@ import {
   type ProjectItem,
   VideoLoadQueue,
   createPreviewVideo,
+  createSafeWebGLRenderer,
   createSmartVideoTexture,
   getPerfProfile,
-  hardenWebGLContext,
   isSoftwareGlContext,
   isTouchDevice,
   prefersReducedMotion,
@@ -232,9 +232,12 @@ function scrambleText(target: string, progress: number, seeds: number[]): string
   if (progress >= 1) return target;
   // Reveal whole Persian words cleanly so cursive ligatures are never broken
   const words = target.split(' ');
-  const len = Math.max(1, words.length);
+  const len = Math.max(1, words.filter(Boolean).length);
+  let wordIdx = 0;
   return words
-    .map((word, wi) => {
+    .map((word) => {
+      if (!word) return '';
+      const wi = wordIdx++;
       const seed = seeds[wi % seeds.length] ?? 0.5;
       const threshold = 0.7 * (wi / len) + 0.3 * seed;
       if (progress >= threshold) return word;
@@ -252,13 +255,15 @@ function scrambleText(target: string, progress: number, seeds: number[]): string
 export class ProjectsView {
   private container: HTMLElement;
   private cb: ProjectsCallbacks;
-  private renderer: THREE.WebGLRenderer;
-  private scene: THREE.Scene;
-  private camera: THREE.PerspectiveCamera;
-  private postScene: THREE.Scene;
-  private postCamera: THREE.OrthographicCamera;
-  private postMat: THREE.ShaderMaterial;
-  private renderTarget: THREE.WebGLRenderTarget;
+  private renderer: THREE.WebGLRenderer | null = null;
+  private fallbackEl: HTMLElement | null = null;
+  private fallbackObserver: IntersectionObserver | null = null;
+  private scene!: THREE.Scene;
+  private camera!: THREE.PerspectiveCamera;
+  private postScene!: THREE.Scene;
+  private postCamera!: THREE.OrthographicCamera;
+  private postMat!: THREE.ShaderMaterial;
+  private renderTarget!: THREE.WebGLRenderTarget;
   private contentGroup = new THREE.Group();
   private sharedGeo = new THREE.PlaneGeometry(1, 1);
   private dummyTex = makeDummyTexture();
@@ -279,6 +284,7 @@ export class ProjectsView {
   private lastTime = 0;
   private contextLost = false;
   private entranceDone = false;
+  private entranceTimer: number | null = null;
 
   private scrollTarget = 0;
   private scrollCurrent = 0;
@@ -321,13 +327,16 @@ export class ProjectsView {
     this.container = container;
     this.cb = cb;
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+    this.renderer = createSafeWebGLRenderer({
       alpha: false,
-      powerPreference: 'default',
+      antialias: true,
     });
+    if (!this.renderer) {
+      this.buildFallbackUI();
+      return;
+    }
+
     const gl = this.renderer.getContext();
-    hardenWebGLContext(gl);
     this.isSoftwareGl = isSoftwareGlContext(gl);
     this.dpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -370,11 +379,213 @@ export class ProjectsView {
     void this.initScene();
   }
 
+  private buildFallbackUI(): void {
+    const wrap = document.createElement('div');
+    wrap.className = 'kr-fb-scroll';
+    wrap.style.touchAction = 'pan-y';
+
+    const head = document.createElement('h1');
+    head.className = 'kr-fb-headline';
+    head.innerHTML = '<strong>گزیده‌ای از </strong>وب‌سایت‌های موشن و تعاملی';
+    wrap.appendChild(head);
+
+    const grid = document.createElement('div');
+    grid.className = 'kr-fb-grid';
+
+    const startCardLoad = (mediaEl: HTMLElement, video: HTMLVideoElement, poster: HTMLCanvasElement, url: string) => {
+      if (video.dataset.loaded === '1' || this.disposed) return;
+      video.dataset.loaded = '1';
+
+      this.loadQueue.enqueue(
+        () =>
+          new Promise<void>((resolve) => {
+            if (this.disposed) {
+              resolve();
+              return;
+            }
+            let settled = false;
+            const done = () => {
+              if (settled) return;
+              settled = true;
+              resolve();
+            };
+
+            const failTimer = window.setTimeout(done, 7000);
+
+            const captureFrame = () => {
+              window.clearTimeout(failTimer);
+              if (this.disposed || mediaEl.classList.contains('has-frame')) {
+                done();
+                return;
+              }
+              if (video.videoWidth > 0 && video.videoHeight > 0) {
+                const sw = 480;
+                const sh = Math.max(1, Math.round(sw * (video.videoHeight / video.videoWidth)));
+                poster.width = sw;
+                poster.height = sh;
+                const ctx = poster.getContext('2d');
+                if (ctx) {
+                  try {
+                    ctx.drawImage(video, 0, 0, sw, sh);
+                  } catch {
+                    // Ignore transient frame draw failure
+                  }
+                }
+              }
+              mediaEl.classList.add('has-frame');
+              if (!mediaEl.classList.contains('is-playing')) {
+                video.pause();
+                video.preload = 'metadata';
+              }
+              done();
+            };
+
+            video.addEventListener(
+              'loadedmetadata',
+              () => {
+                const target = Math.min(1.0, (video.duration || 4) * 0.25);
+                if (Number.isFinite(target) && target > 0) {
+                  video.addEventListener('seeked', captureFrame, { once: true });
+                  try {
+                    video.currentTime = target;
+                    return;
+                  } catch {
+                    // Fall through to loadeddata
+                  }
+                }
+                if (video.readyState >= 2) captureFrame();
+              },
+              { once: true },
+            );
+            video.addEventListener(
+              'loadeddata',
+              () => {
+                if (!mediaEl.classList.contains('has-frame') && video.readyState >= 2) {
+                  window.setTimeout(captureFrame, 120);
+                }
+              },
+              { once: true },
+            );
+            video.addEventListener(
+              'error',
+              () => {
+                window.clearTimeout(failTimer);
+                done();
+              },
+              { once: true },
+            );
+
+            video.preload = 'auto';
+            video.src = url;
+            video.load();
+          }),
+      );
+    };
+
+    const cardLoaders = new Map<Element, () => void>();
+
+    this.fallbackObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                cardLoaders.get(entry.target)?.();
+                this.fallbackObserver?.unobserve(entry.target);
+              }
+            },
+            { root: wrap, rootMargin: '300px 0px' },
+          )
+        : null;
+
+    INDEX_PROJECTS.forEach((item, idx) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'kr-fb-card';
+
+      const media = document.createElement('div');
+      media.className = 'kr-fb-media';
+
+      const poster = document.createElement('canvas');
+      poster.className = 'kr-fb-poster';
+      poster.width = 480;
+      poster.height = 270;
+
+      const video = createPreviewVideo('', 'metadata');
+      media.appendChild(poster);
+      media.appendChild(video);
+
+      const chip = document.createElement('span');
+      chip.className = 'kr-fb-chip';
+      chip.textContent = `${toFaDigits(String(idx + 1).padStart(2, '0'))}  ${item.category}`;
+      media.appendChild(chip);
+
+      const title = document.createElement('span');
+      title.className = 'kr-fb-card-title';
+      title.textContent = item.title;
+
+      const cat = document.createElement('span');
+      cat.className = 'kr-fb-card-cat';
+      cat.textContent = `${item.category}، ${item.year}`;
+
+      card.appendChild(media);
+      card.appendChild(title);
+      card.appendChild(cat);
+
+      const triggerLoad = () => startCardLoad(media, video, poster, item.url);
+      cardLoaders.set(media, triggerLoad);
+
+      card.addEventListener('pointerenter', (e) => {
+        if (video.dataset.loaded !== '1') {
+          video.dataset.loaded = '1';
+          video.preload = 'auto';
+          video.src = item.url;
+          video.load();
+        }
+        media.classList.add('is-playing');
+        void video.play().catch(() => undefined);
+        this.cb.onViewBubble(true, e.clientX, e.clientY);
+      });
+      card.addEventListener('pointermove', (e) => {
+        this.cb.onViewBubble(true, e.clientX, e.clientY);
+      });
+      card.addEventListener('pointerleave', (e) => {
+        media.classList.remove('is-playing');
+        video.pause();
+        this.cb.onViewBubble(false, e.clientX, e.clientY);
+      });
+      card.addEventListener('click', () => {
+        // Free hardware/software decoder right before opening Lightbox dual-stream view
+        media.classList.remove('is-playing');
+        video.pause();
+        this.cb.onSelectProject(item);
+      });
+
+      grid.appendChild(card);
+
+      if (this.fallbackObserver) {
+        this.fallbackObserver.observe(media);
+      } else {
+        triggerLoad();
+      }
+    });
+
+    wrap.appendChild(grid);
+
+    const footer = document.createElement('p');
+    footer.className = 'kr-fb-footer';
+    footer.textContent = 'کای رن — فهرست آثار ۱۳۹۸–۱۴۰۵';
+    wrap.appendChild(footer);
+
+    this.container.appendChild(wrap);
+    this.fallbackEl = wrap;
+  }
+
   private createRenderTarget(): THREE.WebGLRenderTarget {
     const w = Math.max(1, Math.floor(this.vw * this.dpr));
     const h = Math.max(1, Math.floor(this.vh * this.dpr));
-    const gl = this.renderer.getContext();
-    const isWebGL2 = this.renderer.capabilities.isWebGL2;
+    const gl = this.renderer!.getContext();
+    const isWebGL2 = this.renderer!.capabilities.isWebGL2;
     const useHalfFloat = supportsHalfFloatRT(gl);
     return new THREE.WebGLRenderTarget(w, h, {
       minFilter: THREE.LinearFilter,
@@ -859,8 +1070,11 @@ export class ProjectsView {
       });
     }
 
-    window.setTimeout(() => {
-      this.entranceDone = true;
+    this.entranceTimer = window.setTimeout(() => {
+      this.entranceTimer = null;
+      if (!this.disposed) {
+        this.entranceDone = true;
+      }
     }, maxDelay * 1000);
   }
 
@@ -1014,7 +1228,7 @@ export class ProjectsView {
   }
 
   private updateHoverState(): void {
-    if (!this.active) return;
+    if (!this.active || !this.renderer) return;
 
     if (this.isTouch || this.vw <= 1024) {
       this.cb.onViewBubble(false, this.pointerX, this.pointerY);
@@ -1071,6 +1285,7 @@ export class ProjectsView {
   }
 
   private bindEvents(): void {
+    if (!this.renderer) return;
     const el = this.renderer.domElement;
     window.addEventListener('resize', this.onResizeBound);
     el.addEventListener('wheel', this.onWheelBound, { passive: false });
@@ -1130,6 +1345,12 @@ export class ProjectsView {
     if (disp < 8 && this.movedDist < 12) {
       const hit = this.hitTestTile(e.clientX, e.clientY);
       if (hit) {
+        // Pause background grid tiles immediately before Lightbox opens dual streams
+        for (const tile of this.tiles) {
+          if (tile.video && !tile.video.paused) {
+            tile.video.pause();
+          }
+        }
         this.cb.onSelectProject(hit.item);
       }
     }
@@ -1141,7 +1362,7 @@ export class ProjectsView {
   }
 
   private renderFrame = (now = performance.now()): void => {
-    if (!this.active || this.disposed) return;
+    if (!this.active || this.disposed || !this.renderer) return;
 
     const dt = this.lastTime ? Math.min(0.05, (now - this.lastTime) / 1000) : 0.016;
     this.lastTime = now;
@@ -1206,7 +1427,7 @@ export class ProjectsView {
   }
 
   public start(): void {
-    if (this.active || this.disposed) return;
+    if (this.active || this.disposed || !this.renderer) return;
     this.active = true;
     this.lastTime = 0;
     this.resize();
@@ -1227,6 +1448,7 @@ export class ProjectsView {
   }
 
   public resize(): void {
+    if (!this.renderer) return;
     this.vw = window.innerWidth;
     this.vh = window.innerHeight;
     this.dpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
@@ -1248,6 +1470,31 @@ export class ProjectsView {
     this.disposed = true;
     this.stop();
     this.loadQueue.clear();
+    if (this.entranceTimer !== null) {
+      window.clearTimeout(this.entranceTimer);
+      this.entranceTimer = null;
+    }
+
+    if (this.fallbackObserver) {
+      this.fallbackObserver.disconnect();
+      this.fallbackObserver = null;
+    }
+
+    if (this.fallbackEl) {
+      this.fallbackEl.querySelectorAll('video').forEach((v) => {
+        v.pause();
+        v.removeAttribute('src');
+        v.load();
+      });
+      this.fallbackEl.remove();
+      this.fallbackEl = null;
+    }
+
+    if (!this.renderer) {
+      this.sharedGeo.dispose();
+      this.dummyTex.dispose();
+      return;
+    }
 
     const el = this.renderer.domElement;
     window.removeEventListener('resize', this.onResizeBound);

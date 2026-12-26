@@ -5,20 +5,22 @@ import {
   type ProjectItem,
   VideoLoadQueue,
   createPreviewVideo,
+  createSafeWebGLRenderer,
   createSmartVideoTexture,
   getPerfProfile,
-  hardenWebGLContext,
   isSoftwareGlContext,
   isTouchDevice,
   prefersReducedMotion,
   scheduleAfterDraw,
   waitForFonts,
 } from '../data/projects';
+import { SphereFallback } from './SphereFallback';
 
 export interface GalleryCallbacks {
   onRevealDock: () => void;
   onHoverChange: (item: ProjectItem | null) => void;
   onOverviewChange: (item: ProjectItem | null, open: boolean) => void;
+  onZoomedVideoChange?: (item: ProjectItem | null, mainVideo: HTMLVideoElement | null) => void;
   onCursorLabel: (text: string | null, x: number, y: number) => void;
   onSideLabelsState: (state: 'hidden' | 'in' | 'out') => void;
   onCounterUpdate: (value: number, visible: boolean, exit?: boolean) => void;
@@ -71,10 +73,11 @@ const _pointerNdc = new THREE.Vector2(-10, -10);
 export class GalleryView {
   private container: HTMLElement;
   private cb: GalleryCallbacks;
-  private renderer: THREE.WebGLRenderer;
+  private renderer: THREE.WebGLRenderer | null = null;
+  private sphereFallback: SphereFallback | null = null;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
-  private sphereGroup: THREE.Group;
+  private sphereGroup = new THREE.Group();
   private wordmarkMesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
   private planes: PlaneNode[] = [];
   private planeMeshes: THREE.Mesh[] = [];
@@ -174,13 +177,16 @@ export class GalleryView {
     this.camera = new THREE.PerspectiveCamera(CAMERA_FOV, this.vw / Math.max(1, this.vh), 0.1, 100);
     this.camera.position.set(0, 0, CAMERA_Z);
 
-    this.renderer = new THREE.WebGLRenderer({
+    this.renderer = createSafeWebGLRenderer({
       alpha: true,
       antialias: !this.isTouch,
-      powerPreference: 'default',
     });
+    if (!this.renderer) {
+      this.sphereFallback = new SphereFallback(this.container, this.cb);
+      return;
+    }
+
     const gl = this.renderer.getContext();
-    hardenWebGLContext(gl);
     this.isSoftwareGl = isSoftwareGlContext(gl);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(0x0c0c0d, 0);
@@ -502,6 +508,7 @@ export class GalleryView {
           node.aspect = video.videoWidth / video.videoHeight;
         }
       });
+      video.preload = 'auto';
       video.src = node.item.url;
       video.load();
     });
@@ -716,6 +723,7 @@ export class GalleryView {
   }
 
   private bindEvents(): void {
+    if (!this.renderer) return;
     const el = this.renderer.domElement;
     window.addEventListener('resize', this.onResizeBound);
     window.addEventListener('keydown', this.onKeyDownBound);
@@ -751,7 +759,7 @@ export class GalleryView {
     this.pointerInside = true;
     this.pointerMoved = true;
 
-    if (!this.zoomedNode) {
+    if (!this.zoomedNode && this.renderer) {
       this.renderer.domElement.style.cursor = 'grabbing';
     }
   }
@@ -838,6 +846,7 @@ export class GalleryView {
   }
 
   private pickPlane(clientX: number, clientY: number): PlaneNode | null {
+    if (!this.renderer) return null;
     const rect = this.renderer.domElement.getBoundingClientRect();
     _pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     _pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -893,6 +902,7 @@ export class GalleryView {
     this.cb.onHoverChange(null);
     this.cb.onHintVisible(false);
     this.cb.onOverviewChange(node.item, false);
+    this.cb.onZoomedVideoChange?.(node.item, node.video);
 
     // Move zoomed mesh to scene root for clean camera-aligned centering
     this.scene.add(node.mesh);
@@ -935,10 +945,20 @@ export class GalleryView {
   }
 
   public collapseZoom(): void {
+    if (this.sphereFallback) {
+      this.sphereFallback.collapseZoom();
+      return;
+    }
+    if (!this.renderer) {
+      this.cb.onOverviewChange(null, false);
+      this.cb.onZoomedVideoChange?.(null, null);
+      return;
+    }
     const node = this.zoomedNode;
     if (!node) return;
     this.overviewOpen = false;
     this.cb.onOverviewChange(null, false);
+    this.cb.onZoomedVideoChange?.(null, null);
     this.cb.onCursorLabel(null, this.pointerX, this.pointerY);
 
     gsap.killTweensOf(this.overviewFactor);
@@ -972,6 +992,7 @@ export class GalleryView {
       return;
     }
 
+    if (!this.renderer) return;
     const hit = this.pickPlane(this.pointerX, this.pointerY);
 
     if (this.zoomedNode) {
@@ -1003,7 +1024,7 @@ export class GalleryView {
   }
 
   private renderFrame = (): void => {
-    if (!this.active || this.disposed) return;
+    if (!this.active || this.disposed || !this.renderer) return;
 
     const gl = this.renderer.getContext();
     if (!this.contextLost && gl && !gl.isContextLost() && this.vw > 0 && this.vh > 0) {
@@ -1130,7 +1151,11 @@ export class GalleryView {
   }
 
   public start(): void {
-    if (this.active || this.disposed) return;
+    if (this.sphereFallback) {
+      this.sphereFallback.start();
+      return;
+    }
+    if (this.active || this.disposed || !this.renderer) return;
     this.active = true;
     this.resize();
     if (this.introPhase === 'done') {
@@ -1140,6 +1165,10 @@ export class GalleryView {
   }
 
   public stop(): void {
+    if (this.sphereFallback) {
+      this.sphereFallback.stop();
+      return;
+    }
     this.active = false;
     cancelAnimationFrame(this.rafId);
     window.clearTimeout(this.rafId);
@@ -1153,9 +1182,11 @@ export class GalleryView {
       }
     }
     this.cb.onCursorLabel(null, this.pointerX, this.pointerY);
+    this.cb.onZoomedVideoChange?.(null, null);
   }
 
   public resize(): void {
+    if (!this.renderer) return;
     this.vw = window.innerWidth;
     this.vh = window.innerHeight;
     this.camera.aspect = this.vw / Math.max(1, this.vh);
@@ -1172,6 +1203,13 @@ export class GalleryView {
     for (const t of this.timers) window.clearTimeout(t);
     this.timers.length = 0;
 
+    if (this.sphereFallback) {
+      this.sphereFallback.dispose();
+      this.sphereFallback = null;
+      return;
+    }
+
+    if (!this.renderer) return;
     const el = this.renderer.domElement;
     window.removeEventListener('resize', this.onResizeBound);
     window.removeEventListener('keydown', this.onKeyDownBound);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const MEDIA_BASE_URL = 'https://pub-86dc5b5484314368ac5436a674b0d919.r2.dev/';
+export const MEDIA_BASE_URL = 'https://cdn.jsdelivr.net/gh/amirbillionear/videos-@main/';
 
 export interface ProjectItem {
   id: number;
@@ -10,199 +10,131 @@ export interface ProjectItem {
   year: string;
   description: string;
   url: string;
+  blenderUrl?: string;
 }
 
-const RAW_PROJECTS: ReadonlyArray<[string, string, string, string, string]> = [
+const RAW_PROJECTS: ReadonlyArray<[string, string | null, string, string, string, string]> = [
   [
-    'aaaf/glaze-motion',
-    'گلیز',
-    'موشن',
+    'تبلیغ قهوه اصلی.mp4',
+    'تبلیغ قهوه بلندر.mp4',
+    'تبلیغ قهوه',
+    'تیزر تبلیغاتی',
     '۱۴۰۵',
-    'داستان سه‌بخشی محصول که در آن سرامیک‌های لعاب‌خورده با اسکرول می‌چرخند و آرام می‌گیرند.',
+    'تیزر تبلیغاتی سه‌بعدی قهوه با نورپردازی سینمایی، شبیه‌سازی سیال و ریتم تدوین لوکس.',
   ],
   [
-    'a/obsisidianArea',
-    'ابسیدین',
-    'تعاملی',
+    'پورشه اصلی.mp4',
+    'پورشه بلندر.mp4',
+    'پورشه',
+    'اتوموتیو سه‌بعدی',
     '۱۴۰۵',
-    'قهرمان ادیتوریال که در آن پیکری بال‌دار از دل تایپ بزرگ صفحه بیرون می‌زند.',
+    'رندر تبلیغاتی پورشه با متریال بدنه واقعی، حرکت دوربین پویا و بازتاب‌های دقیق نور.',
   ],
   [
-    'aaaf/try-the-look-hero',
-    'تست استایل',
-    'فروشگاهی',
+    'ساخته شدن ساختمان اصلی.mp4',
+    'ساخته شدن ساختمان بلندر.mp4',
+    'ساخته شدن ساختمان',
+    'معماری سه‌بعدی',
     '۱۴۰۵',
-    'لباس‌ها به محض حرکت نشانگر روی هر آیتم، زنده روی مدل تعویض می‌شوند.',
+    'انیمیشن مرحله‌به‌مرحله ساخت‌وساز برج و معماری مدرن با جزئیات دقیق سازه و نور روز.',
   ],
   [
-    'aaaf/loops-virtual-store',
-    'فروشگاه لوپس',
-    'فروشگاهی',
+    'راننده بنز اصلی.mp4',
+    'راننده بنز بلندر.mp4',
+    'راننده بنز',
+    'اتوموتیو سه‌بعدی',
     '۱۴۰۵',
-    'فروشگاهی مجازی که اتاق به اتاق در آن قدم می‌زنید و محصولات را روی قفسه می‌بینید.',
+    'روایت سینمایی حرکت خودروی مرسدس‌بنز با تمرکز بر نورپردازی، حس سرعت و طراحی داخلی.',
   ],
   [
-    'aaaf/vell-lookbook',
-    'لوک‌بوک رانوی',
-    'تعاملی',
+    'موسیقی و سوییچ صفحات اصلی.mp4',
+    'موسیقی و سوییچ صفحات بلندر.mp4',
+    'موسیقی و سوییچ صفحات',
+    'موشن گرافیک',
     '۱۴۰۵',
-    'استایل‌ها روی مسیر رانوی حرکت می‌کنند و درست زیر نشانگر شما متوقف می‌شوند.',
+    'هماهنگی ریتم موسیقی با ترنزیشن و جابه‌جایی نرم صفحات در یک تجربه بصری مدرن.',
   ],
   [
-    'uploaded/jackportofplio',
-    'پورتفولیو سه‌بعدی',
-    'پورتفولیو',
-    '۱۴۰۴',
-    'صفحه آغازین کاراکترمحور با یک شخصیت سه‌بعدی زنده و پرانرژی.',
-  ],
-  [
-    'aaaf/virtualfit-arc-hero',
-    'پرو مجازی',
-    'فروشگاهی',
+    'ترن کاپشن اصلی.mp4',
+    'ترن کاپشن بلندر.mp4',
+    'ترن کاپشن',
+    'تیزر تبلیغاتی',
     '۱۴۰۵',
-    'لباس‌ها روی قوسی اطراف مانکن می‌چرخند و با انتخاب شما روی تن آن می‌نشینند.',
+    'نمایش سه‌بعدی و چرخش محصول پوشاک با تاکید بر بافت پارچه و نورپردازی استودیویی.',
   ],
   [
-    'aaaf/vasari-vhs-hero',
-    'قفسه آرشیو',
-    'پورتفولیو',
+    'نما و اتفاقات شهر اصلی.mp4',
+    'نما و اتفاقات شهر بلندر.mp4',
+    'نما و اتفاقات شهر',
+    'معماری سه‌بعدی',
     '۱۴۰۵',
-    'آثار به‌شکل نوارهای VHS روی قفسه چیده شده‌اند؛ یکی را بیرون بکشید تا پخش شود.',
+    'پلان باز شهری با ترکیب معماری معاصر، حرکت عناصر محیطی و فضاسازی زنده.',
   ],
   [
-    'aaaf/orvante-agency',
-    'آژانس اوروانته',
-    'آژانس',
+    'نمای داخل خونه اصلی.mp4',
+    'نمای داخل خونه بلندر.mp4',
+    'نمای داخل خانه',
+    'معماری سه‌بعدی',
     '۱۴۰۵',
-    'صفحه فرود تک‌رنگ یک آژانس خلاقیت با فریم‌های کمپین و گریدی دقیق و فشرده.',
+    'تور بصری فضای داخلی با متریال‌های طبیعی، نورپردازی نرم و حس آرامش مینیمال.',
   ],
   [
-    'designs/orbit-spher-hero-interactive',
-    'کره مدار',
-    'تعاملی',
+    'نمایش طبقات اصلی.mp4',
+    'نمایش طبقات بلندر.mp4',
+    'نمایش طبقات',
+    'معماری سه‌بعدی',
     '۱۴۰۵',
-    'کارت‌ها دور هسته‌ای درخشان می‌چرخند؛ بکشید تا بچرخد و برای تمرکز ضربه بزنید.',
+    'معرفی تعاملی و تفکیک‌شده طبقات پروژه ساختمانی با حرکت نرم دوربین و گرافیک تمیز.',
   ],
   [
-    'aaaf/reelmark-hero-interaction',
-    'ریل‌مارک',
-    'پلتفرم محتوا',
+    'دنبال کننده اصلی.mp4',
+    'دنبال کننده بلندر.mp4',
+    'دنبال‌کننده',
+    'موشن سه‌بعدی',
     '۱۴۰۵',
-    'قهرمان پلتفرم سازندگان محتوا با نوار فیلمی که همگام با حرکت شما ورق می‌خورد.',
+    'حرکت روان و تعقیب دوربین سه‌بعدی با تمرکز بر عمق میدان، فرم و ریتم بصری.',
   ],
   [
-    'aaaf/lena-varga-hero',
-    'لنا وارگا',
-    'پورتفولیو سه‌بعدی',
+    'ماشین حرکت خانوادگی اصلی.mp4',
+    'ماشین حرکت خانوادگی بلندر.mp4',
+    'حرکت خانوادگی',
+    'اتوموتیو سه‌بعدی',
     '۱۴۰۵',
-    'پورتفولیوی بازیگوش یک مجسمه‌ساز سه‌بعدی با کاراکتری نرم و خمیری.',
+    'تیزر حرکت خودروی خانوادگی در مسیر شهری با نور گرم و روایت صمیمی و مدرن.',
   ],
   [
-    'designs/ink-reveal-hover',
-    'جلوه مرکب',
-    'هاور',
+    'فرمول یک.mp4',
+    null,
+    'فرمول یک',
+    'اتوموتیو سه‌بعدی',
     '۱۴۰۵',
-    'مرکب سیاه در هر نقطه‌ای که نشانگر عبور کند میان حروف تایپ می‌شکفد.',
+    'سکانس سرعت و موشن سه‌بعدی خودروی فرمول یک با قاب‌بندی سینمایی و فضای پرانرژی.',
   ],
   [
-    'aaaf/living-portrait-hero',
-    'پرتره زنده',
-    'پورتفولیو',
+    'طلا فروشی دم در.mp4',
+    null,
+    'طلا فروشی',
+    'تیزر تبلیغاتی',
     '۱۴۰۵',
-    'پرتره‌ای که پلک می‌زند، نفس می‌کشد و با چشم‌هایش نشانگر شما را دنبال می‌کند.',
+    'تیزر کوتاه معرفی گالری طلا و جواهر با درخشش نورپردازی لوکس و قاب‌بندی مینیمال.',
   ],
-  [
-    'aaaf/lumen-roof-hero',
-    'سولار فاگ',
-    'تعاملی',
-    '۱۴۰۵',
-    'خانه‌ای در گرگ‌ومیش غروب که با یک تغییر میان روز و شب جابه‌جا می‌شود.',
-  ],
-  [
-    'aaaf/axon-hero',
-    'اکسون',
-    'پورتفولیو',
-    '۱۴۰۵',
-    'سردیسی از ابر نقاط که میان میدانی آرام از ذرات معلق می‌چرخد.',
-  ],
-  [
-    'aaaf/clothing-rail-hero',
-    'رگال لباس',
-    'فروشگاهی',
-    '۱۴۰۵',
-    'پوشاک روی رگال می‌لغزند؛ یکی را بگیرید و برای نمایش نزدیک‌تر جلو بکشید.',
-  ],
-  [
-    'aaaf/facet-glass-hero',
-    'شیشه تراش‌خورده',
-    'سه‌بعدی',
-    '۱۴۰۵',
-    'پنل‌های شیشه‌ای تراش‌خورده همزمان با اسکرول نور را بازتاب و شکست می‌دهند.',
-  ],
-  [
-    'aaaf/nomi-hero',
-    'دستیار نومی',
-    'هوش مصنوعی',
-    '۱۴۰۵',
-    'یک کاراکتر اسکن‌لاین‌دار شما را با دستیار هوشمند صندوق پیام آشنا می‌کند.',
-  ],
-  [
-    'aaaf/stellarmind-hero',
-    'استلارمایند',
-    'هوش مصنوعی',
-    '۱۴۰۵',
-    'فضای ستاره‌ای آرام برای آزمایشگاه پژوهش هوش مصنوعی با حرکت نرم دوربین.',
-  ],
-  [
-    'aaaf/vhs-arc-hero',
-    'آرشیو VHS',
-    'پورتفولیو',
-    '۱۴۰۵',
-    'نوارها به‌شکل بادبزنی باز می‌شوند و هر کدام یک پروژه کامل را در دل دارند.',
-  ],
-  [
-    'designs/saffron-3d-webgl-landing',
-    'مزرعه زعفران',
-    'تعاملی',
-    '۱۴۰۵',
-    'ذرات طلایی با حرکت روی صفحه شکفته می‌شوند و به کلمات جان می‌دهند.',
-  ],
-  [
-    'designs/roadster-3d-car-landing',
-    'رودستر سه‌بعدی',
-    'سه‌بعدی',
-    '۱۴۰۵',
-    'میز گردان خودرو با تغییر آنی رنگ بدنه و طراحی رینگ‌ها در زمان واقعی.',
-  ],
-  [
-    'aaaf/kinestra-card-story-v2',
-    'داستان کارت‌ها',
-    'تعاملی',
-    '۱۴۰۵',
-    'روایتی در قالب کارت‌های روی‌هم که با هر اسکرول ورق می‌خورند.',
-  ],
-  ['a/3dcha', 'استودیو کاراکتر', 'تعاملی', '۱۴۰۵', ''],
-  ['designs/finsmith-fish-3d', 'فین‌اسمیت', 'سه‌بعدی', '۱۴۰۵', ''],
-  ['aaaf/vante-ribbon-hero', 'ربان وانته', 'موشن', '۱۴۰۵', ''],
-  ['designs/honey-bee-melli-landing', 'ملی', 'تعاملی', '۱۴۰۵', ''],
-  ['aaaf/oraciteslArea', 'اوراسایت', 'تعاملی', '۱۴۰۵', ''],
-  ['aaaf/fernhollow', 'دره گل‌ها', 'سه‌بعدی', '۱۴۰۵', ''],
 ];
 
 export const ALL_PROJECTS: ProjectItem[] = RAW_PROJECTS.map(
-  ([path, title, category, year, description], idx) => ({
+  ([fileName, blenderFile, title, category, year, description], idx) => ({
     id: idx + 1,
-    path,
+    path: fileName,
     title,
     category,
     year,
     description,
-    url: `${MEDIA_BASE_URL}${path}.mp4`,
+    url: `${MEDIA_BASE_URL}${encodeURIComponent(fileName)}`,
+    blenderUrl: blenderFile ? `${MEDIA_BASE_URL}${encodeURIComponent(blenderFile)}` : undefined,
   }),
 );
 
-export const GALLERY_PROJECTS: ProjectItem[] = ALL_PROJECTS.slice(0, 20);
-export const INDEX_PROJECTS: ProjectItem[] = ALL_PROJECTS.slice(0, 24);
+export const GALLERY_PROJECTS: ProjectItem[] = ALL_PROJECTS;
+export const INDEX_PROJECTS: ProjectItem[] = ALL_PROJECTS;
 
 export type RouteId = 'gallery' | 'projects' | 'about';
 
@@ -244,9 +176,10 @@ export function getPerfProfile(): PerfProfile {
   cachedPerf = {
     isSlowNetwork,
     isLowEndDevice,
-    maxConcurrentLoads: isSlowNetwork ? 2 : isLowEndDevice ? 3 : 4,
-    maxPlayingSphereVideos: isLowEndDevice || isSlowNetwork ? 6 : 10,
-    introTimeoutMs: isSlowNetwork ? 9000 : 14000,
+    maxConcurrentLoads: isSlowNetwork ? 2 : 3,
+    // Keep only front-most videos decoding so playback stays silky-smooth with zero lag
+    maxPlayingSphereVideos: isLowEndDevice || isSlowNetwork ? 2 : 4,
+    introTimeoutMs: isSlowNetwork ? 7500 : 10000,
   };
   return cachedPerf;
 }
@@ -307,8 +240,8 @@ export function createPreviewVideo(src: string, preload: 'none' | 'metadata' | '
 }
 
 /**
- * Creates a VideoTexture that only uploads to the GPU when a real new decoded frame arrives
- * (uses requestVideoFrameCallback where supported, cutting GPU bandwidth dramatically with zero visual loss).
+ * Creates a VideoTexture configured for smooth streaming without mipmap stalls.
+ * Three.js r160 already binds requestVideoFrameCallback internally; calling it again would duplicate work per frame.
  */
 export function createSmartVideoTexture(video: HTMLVideoElement): {
   texture: THREE.VideoTexture;
@@ -320,30 +253,13 @@ export function createSmartVideoTexture(video: HTMLVideoElement): {
   texture.magFilter = THREE.LinearFilter;
   texture.generateMipmaps = false;
 
-  const vWithRvfc = video as HTMLVideoElement & {
-    requestVideoFrameCallback?: (cb: () => void) => number;
-    cancelVideoFrameCallback?: (handle: number) => void;
-  };
-
-  let handle = 0;
-  let stopped = false;
-
-  if (typeof vWithRvfc.requestVideoFrameCallback === 'function') {
-    const onFrame = () => {
-      if (stopped) return;
-      texture.needsUpdate = true;
-      handle = vWithRvfc.requestVideoFrameCallback!(onFrame);
-    };
-    handle = vWithRvfc.requestVideoFrameCallback(onFrame);
+  if (video.readyState >= 2) {
+    texture.needsUpdate = true;
   }
 
   return {
     texture,
     dispose: () => {
-      stopped = true;
-      if (handle && typeof vWithRvfc.cancelVideoFrameCallback === 'function') {
-        vWithRvfc.cancelVideoFrameCallback(handle);
-      }
       texture.dispose();
     },
   };
@@ -383,6 +299,113 @@ export function hardenWebGLContext(gl: WebGLRenderingContext | WebGL2RenderingCo
   if (typeof gl.getProgramInfoLog === 'function') {
     const origGetProgramInfoLog = gl.getProgramInfoLog.bind(gl);
     gl.getProgramInfoLog = (program: WebGLProgram) => origGetProgramInfoLog(program) ?? '';
+  }
+}
+
+let webglUnavailable = false;
+
+export function createSafeWebGLRenderer(options: {
+  alpha: boolean;
+  antialias: boolean;
+}): THREE.WebGLRenderer | null {
+  if (webglUnavailable || typeof document === 'undefined') {
+    return null;
+  }
+
+  const canvas = document.createElement('canvas');
+  const attrAttempts: Array<{ name: 'webgl2' | 'webgl' | 'experimental-webgl'; attrs: WebGLContextAttributes }> = [
+    {
+      name: 'webgl2',
+      attrs: {
+        alpha: options.alpha,
+        antialias: options.antialias,
+        depth: true,
+        stencil: false,
+        preserveDrawingBuffer: false,
+        powerPreference: 'default',
+        failIfMajorPerformanceCaveat: false,
+      },
+    },
+    {
+      name: 'webgl2',
+      attrs: {
+        alpha: options.alpha,
+        antialias: false,
+        depth: true,
+        stencil: false,
+        preserveDrawingBuffer: false,
+        powerPreference: 'low-power',
+        failIfMajorPerformanceCaveat: false,
+      },
+    },
+    {
+      name: 'webgl',
+      attrs: {
+        alpha: options.alpha,
+        antialias: options.antialias,
+        depth: true,
+        stencil: false,
+        preserveDrawingBuffer: false,
+        powerPreference: 'default',
+        failIfMajorPerformanceCaveat: false,
+      },
+    },
+    {
+      name: 'experimental-webgl',
+      attrs: {
+        alpha: options.alpha,
+        antialias: false,
+        depth: true,
+        stencil: false,
+        preserveDrawingBuffer: false,
+        powerPreference: 'default',
+        failIfMajorPerformanceCaveat: false,
+      },
+    },
+  ];
+
+  let ctx: WebGLRenderingContext | WebGL2RenderingContext | null = null;
+  let resolvedAntialias = false;
+
+  for (const attempt of attrAttempts) {
+    try {
+      const candidate = canvas.getContext(attempt.name, attempt.attrs) as
+        | WebGLRenderingContext
+        | WebGL2RenderingContext
+        | null;
+      if (candidate && !candidate.isContextLost()) {
+        ctx = candidate;
+        resolvedAntialias = Boolean(attempt.attrs.antialias);
+        break;
+      }
+    } catch {
+      // Try next safer WebGL configuration
+    }
+  }
+
+  if (!ctx) {
+    webglUnavailable = true;
+    return null;
+  }
+
+  try {
+    hardenWebGLContext(ctx);
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      context: ctx,
+      alpha: options.alpha,
+      antialias: resolvedAntialias,
+    });
+    const gl = renderer.getContext();
+    if (!gl || gl.isContextLost()) {
+      renderer.dispose();
+      webglUnavailable = true;
+      return null;
+    }
+    return renderer;
+  } catch {
+    webglUnavailable = true;
+    return null;
   }
 }
 
@@ -435,9 +458,14 @@ export function scheduleAfterDraw(
   }
 }
 
-export function waitForFonts(): Promise<void> {
+export function waitForFonts(timeoutMs = 2500): Promise<void> {
   if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
-    return document.fonts.ready.then(() => undefined);
+    return Promise.race([
+      document.fonts.ready.then(() => undefined),
+      new Promise<void>((resolve) => {
+        window.setTimeout(resolve, timeoutMs);
+      }),
+    ]);
   }
   return Promise.resolve();
 }

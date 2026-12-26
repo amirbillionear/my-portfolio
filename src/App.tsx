@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { Dock } from './components/Dock';
+import { GalleryBlenderPiP, SyncedLightboxPlayer } from './components/SyncedPiPPlayer';
 import {
   type ProjectItem,
   type RouteId,
@@ -48,7 +49,6 @@ export default function App() {
   const viewBubbleRef = useRef<HTMLDivElement>(null);
   const lightboxRef = useRef<HTMLDivElement>(null);
   const lightboxInnerRef = useRef<HTMLDivElement>(null);
-  const lightboxVideoRef = useRef<HTMLVideoElement>(null);
 
   // About UI refs
   const scrollHintRef = useRef<HTMLDivElement>(null);
@@ -74,8 +74,13 @@ export default function App() {
   const [counterText, setCounterText] = useState('۰۰۱');
   const [overviewItem, setOverviewItem] = useState<ProjectItem | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
+  const [zoomedGalleryInfo, setZoomedGalleryInfo] = useState<{
+    item: ProjectItem;
+    video: HTMLVideoElement;
+  } | null>(null);
   const [cursorLabelText, setCursorLabelText] = useState('بررسی');
   const [lightboxItem, setLightboxItem] = useState<ProjectItem | null>(null);
+  const [lightboxClosing, setLightboxClosing] = useState(false);
   const [routeSwitching, setRouteSwitching] = useState(false);
 
   const revealDock = useCallback(() => {
@@ -213,30 +218,28 @@ export default function App() {
   const closeLightbox = useCallback(() => {
     const lb = lightboxRef.current;
     const inner = lightboxInnerRef.current;
-    const vid = lightboxVideoRef.current;
+    setLightboxClosing(true);
     if (!lb) {
       setLightboxItem(null);
+      setLightboxClosing(false);
       return;
     }
     gsap.killTweensOf(lb);
     if (inner) gsap.killTweensOf(inner);
     gsap.to(lb, {
       opacity: 0,
-      duration: 0.3,
+      duration: 0.28,
       ease: 'power2.in',
       onComplete: () => {
-        if (vid) {
-          vid.pause();
-          vid.removeAttribute('src');
-          vid.load();
-        }
         setLightboxItem(null);
+        setLightboxClosing(false);
       },
     });
   }, []);
 
   const openLightbox = useCallback((item: ProjectItem) => {
     handleViewBubble(false, 0, 0);
+    setLightboxClosing(false);
     setLightboxItem(item);
   }, [handleViewBubble]);
 
@@ -245,12 +248,6 @@ export default function App() {
     if (!lightboxItem) return;
     const lb = lightboxRef.current;
     const inner = lightboxInnerRef.current;
-    const vid = lightboxVideoRef.current;
-    if (vid) {
-      vid.src = lightboxItem.url;
-      vid.load();
-      void vid.play().catch(() => undefined);
-    }
     if (lb) {
       gsap.killTweensOf(lb);
       gsap.fromTo(lb, { opacity: 0 }, { opacity: 1, duration: 0.45, ease: 'power2.out' });
@@ -273,6 +270,17 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [lightboxItem, closeLightbox]);
 
+  const handleZoomedVideoChange = useCallback(
+    (item: ProjectItem | null, mainVideo: HTMLVideoElement | null) => {
+      if (item && mainVideo) {
+        setZoomedGalleryInfo({ item, video: mainVideo });
+      } else {
+        setZoomedGalleryInfo(null);
+      }
+    },
+    [],
+  );
+
   const ensureViewBuilt = useCallback(
     (route: RouteId) => {
       if (route === 'gallery' && !galleryInst.current && galleryCanvasRef.current) {
@@ -280,6 +288,7 @@ export default function App() {
           onRevealDock: revealDock,
           onHoverChange: handleHoverCaption,
           onOverviewChange: handleOverviewChange,
+          onZoomedVideoChange: handleZoomedVideoChange,
           onCursorLabel: handleCursorLabel,
           onSideLabelsState: (state) => {
             const left = sideLeftSpanRef.current;
@@ -384,7 +393,7 @@ export default function App() {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [handleCursorLabel, handleHoverCaption, handleOverviewChange, handleViewBubble, openLightbox, revealDock],
+    [handleCursorLabel, handleHoverCaption, handleOverviewChange, handleViewBubble, handleZoomedVideoChange, openLightbox, revealDock],
   );
 
   const stopView = useCallback((route: RouteId) => {
@@ -414,6 +423,7 @@ export default function App() {
       if (lightboxItem) {
         closeLightbox();
       }
+      setZoomedGalleryInfo(null);
       handleCursorLabel(null, 0, 0);
       handleViewBubble(false, 0, 0);
 
@@ -598,12 +608,22 @@ export default function App() {
               <p className="kr-overview-desc">{overviewItem.description}</p>
               <div className="kr-overview-tags">
                 <span className="kr-overview-tag">ویدیو پیش‌نمایش</span>
-                <span className="kr-overview-tag">موشن‌سایت</span>
-                <span className="kr-overview-tag">WebGL زنده</span>
+                <span className="kr-overview-tag">رندر سه‌بعدی</span>
+                {overviewItem.blenderUrl && (
+                  <span className="kr-overview-tag">مقایسه هم‌زمان بلندر</span>
+                )}
               </div>
             </>
           )}
         </div>
+
+        {activeRoute === 'gallery' && zoomedGalleryInfo && zoomedGalleryInfo.item.blenderUrl && (
+          <GalleryBlenderPiP
+            key={zoomedGalleryInfo.item.id}
+            item={zoomedGalleryInfo.item}
+            mainVideo={zoomedGalleryInfo.video}
+          />
+        )}
       </section>
 
       {/* View 2 — Projects Index */}
@@ -656,16 +676,9 @@ export default function App() {
       >
         <div ref={lightboxInnerRef} className="kr-lightbox-inner">
           <div className="kr-lightbox-video-wrap">
-            <video
-              ref={lightboxVideoRef}
-              className="kr-lightbox-video"
-              crossOrigin="anonymous"
-              muted
-              loop
-              playsInline
-              autoPlay
-              controls={false}
-            />
+            {lightboxItem && (
+              <SyncedLightboxPlayer key={lightboxItem.id} item={lightboxItem} closing={lightboxClosing} />
+            )}
           </div>
           {lightboxItem && (
             <div className="kr-lightbox-meta">
