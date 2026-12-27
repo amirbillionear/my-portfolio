@@ -174,7 +174,7 @@ export function FounderProfileModal({ open, locale, onClose }: FounderProfileMod
             <div className="amir-profile-portrait-glow" aria-hidden="true" />
             <div className="amir-profile-portrait">
               <img
-                src="/images/amirhossein.jpg"
+                src={`${import.meta.env.BASE_URL}amir-hossein.jpg`}
                 alt={copy.photoAlt}
                 loading="eager"
                 decoding="async"
