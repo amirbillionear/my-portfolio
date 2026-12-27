@@ -15,6 +15,8 @@ import {
   waitForFonts,
 } from '../data/projects';
 import { SphereFallback } from './SphereFallback';
+import { type Locale, UI_COPY } from '../data/i18n';
+import type { ThemeMode } from '../data/theme';
 
 export interface GalleryCallbacks {
   onRevealDock: () => void;
@@ -86,6 +88,8 @@ export class GalleryView {
 
   private perf = getPerfProfile();
   private loadQueue = new VideoLoadQueue(getPerfProfile().maxConcurrentLoads);
+  private locale: Locale = 'fa';
+  private theme: ThemeMode = 'dark';
   private isSoftwareGl = false;
   private isTouch = isTouchDevice();
   private reducedMotion = prefersReducedMotion();
@@ -169,9 +173,16 @@ export class GalleryView {
     this.contextLost = false;
   };
 
-  constructor(container: HTMLElement, cb: GalleryCallbacks) {
+  constructor(
+    container: HTMLElement,
+    cb: GalleryCallbacks,
+    initialLocale: Locale = 'fa',
+    initialTheme: ThemeMode = 'dark',
+  ) {
     this.container = container;
     this.cb = cb;
+    this.locale = initialLocale;
+    this.theme = initialTheme;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(CAMERA_FOV, this.vw / Math.max(1, this.vh), 0.1, 100);
@@ -182,7 +193,7 @@ export class GalleryView {
       antialias: !this.isTouch,
     });
     if (!this.renderer) {
-      this.sphereFallback = new SphereFallback(this.container, this.cb);
+      this.sphereFallback = new SphereFallback(this.container, this.cb, this.locale);
       return;
     }
 
@@ -331,23 +342,39 @@ export class GalleryView {
   private buildWordmark(): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
     const canvas = document.createElement('canvas');
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const fontSize = 56;
+    const fontSize = 52;
     const ctx = canvas.getContext('2d')!;
-    ctx.direction = 'rtl';
+    ctx.direction = 'ltr';
     ctx.font = `600 ${fontSize}px "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
-    const text = 'کای‌رن';
+    const text = 'AMIR AI';
+    if ('letterSpacing' in ctx) {
+      (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '9px';
+    }
     const metrics = ctx.measureText(text);
-    const padX = 20;
-    const padY = 14;
+    const padX = 28;
+    const padY = 16;
     const w = Math.ceil(metrics.width + padX * 2);
-    const h = Math.ceil(fontSize * 1.45 + padY * 2);
+    const h = Math.ceil(fontSize * 1.35 + padY * 2);
     canvas.width = w * dpr;
     canvas.height = h * dpr;
 
     ctx.scale(dpr, dpr);
-    ctx.direction = 'rtl';
+    ctx.direction = 'ltr';
     ctx.font = `600 ${fontSize}px "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
-    ctx.fillStyle = '#ededeb';
+    if ('letterSpacing' in ctx) {
+      (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '9px';
+    }
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    if (this.theme === 'light') {
+      grad.addColorStop(0, 'rgba(15, 23, 42, 0.9)');
+      grad.addColorStop(0.5, '#2563eb');
+      grad.addColorStop(1, 'rgba(15, 23, 42, 0.9)');
+    } else {
+      grad.addColorStop(0, 'rgba(215, 215, 212, 0.85)');
+      grad.addColorStop(0.5, '#ffffff');
+      grad.addColorStop(1, 'rgba(215, 215, 212, 0.85)');
+    }
+    ctx.fillStyle = grad;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, w * 0.5, h * 0.5);
@@ -999,7 +1026,8 @@ export class GalleryView {
       const overZoomed = hit === this.zoomedNode;
       this.renderer.domElement.style.cursor = overZoomed ? 'pointer' : 'default';
       if (overZoomed && !this.isTouch) {
-        this.cb.onCursorLabel(this.overviewOpen ? 'بستن' : 'بررسی', this.pointerX, this.pointerY);
+        const gc = UI_COPY[this.locale].gallery;
+        this.cb.onCursorLabel(this.overviewOpen ? gc.close : gc.inspect, this.pointerX, this.pointerY);
       } else {
         this.cb.onCursorLabel(null, this.pointerX, this.pointerY);
       }
@@ -1147,6 +1175,25 @@ export class GalleryView {
     if (this.pointerMoved) {
       this.pointerMoved = false;
       this.updateHoverAndCursor();
+    }
+  }
+
+  public setLocale(locale: Locale): void {
+    this.locale = locale;
+    this.sphereFallback?.setLocale(locale);
+  }
+
+  public setTheme(theme: ThemeMode): void {
+    this.theme = theme;
+    if (this.wordmarkMesh && this.renderer) {
+      const opacity = this.wordmarkMesh.material.opacity;
+      const oldMap = this.wordmarkMesh.material.map;
+      const oldMat = this.wordmarkMesh.material;
+      this.scene.remove(this.wordmarkMesh);
+      oldMap?.dispose();
+      oldMat.dispose();
+      this.wordmarkMesh = this.buildWordmark();
+      this.wordmarkMesh.material.opacity = opacity;
     }
   }
 

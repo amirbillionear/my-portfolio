@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { ProjectItem } from '../data/projects';
+import { type Locale, UI_COPY } from '../data/i18n';
 
 function SwapIcon() {
   return (
@@ -219,15 +220,17 @@ function usePipDrag(
 
 interface SyncedLightboxPlayerProps {
   item: ProjectItem;
+  locale: Locale;
   closing?: boolean;
 }
 
 /**
  * Projects Lightbox dual-stream player:
  * Renders both Main and Blender streams permanently and swaps them via CSS layout
- * with zero rebuffering, synchronized playback, clear Persian role badges, and drag-to-move corner PiP.
+ * with zero rebuffering, synchronized playback, clear role badges, and drag-to-move corner PiP.
  */
-export function SyncedLightboxPlayer({ item, closing = false }: SyncedLightboxPlayerProps) {
+export function SyncedLightboxPlayer({ item, locale, closing = false }: SyncedLightboxPlayerProps) {
+  const pipCopy = UI_COPY[locale].pip;
   const stageRef = useRef<HTMLDivElement>(null);
   const pipHandleRef = useRef<HTMLDivElement>(null);
   const mainVideoRef = useRef<HTMLVideoElement>(null);
@@ -309,8 +312,8 @@ export function SyncedLightboxPlayer({ item, closing = false }: SyncedLightboxPl
     handleSwap();
   }, [handleSwap, suppressClickRef]);
 
-  const mainLabel = swapped ? 'مدل بلندر' : 'نسخه اصلی';
-  const pipLabel = swapped ? 'نسخه اصلی' : 'مدل بلندر';
+  const mainLabel = swapped ? pipCopy.blenderLabel : pipCopy.mainLabel;
+  const pipLabel = swapped ? pipCopy.mainLabel : pipCopy.blenderLabel;
 
   return (
     <div ref={stageRef} className="kr-pip-stage">
@@ -322,7 +325,7 @@ export function SyncedLightboxPlayer({ item, closing = false }: SyncedLightboxPl
         onClick={swapped ? handlePipClick : undefined}
         {...(swapped ? dragHandlers : {})}
         role={swapped ? 'button' : undefined}
-        aria-label={swapped ? 'جابه‌جایی نسخه اصلی با نمایشگر بزرگ' : undefined}
+        aria-label={swapped ? pipCopy.swapAria(pipCopy.mainLabel, pipCopy.blenderLabel) : undefined}
       >
         <video
           ref={mainVideoRef}
@@ -355,7 +358,7 @@ export function SyncedLightboxPlayer({ item, closing = false }: SyncedLightboxPl
           onClick={!swapped ? handlePipClick : undefined}
           {...(!swapped ? dragHandlers : {})}
           role={!swapped ? 'button' : undefined}
-          aria-label={!swapped ? 'جابه‌جایی مدل بلندر با نمایشگر بزرگ' : undefined}
+          aria-label={!swapped ? pipCopy.swapAria(pipCopy.blenderLabel, pipCopy.mainLabel) : undefined}
         >
           <video
             ref={blenderVideoRef}
@@ -394,10 +397,10 @@ export function SyncedLightboxPlayer({ item, closing = false }: SyncedLightboxPl
               e.stopPropagation();
               handleSwap();
             }}
-            aria-label={`جابه‌جایی ${mainLabel} با ${pipLabel}`}
+            aria-label={pipCopy.swapAria(mainLabel, pipLabel)}
           >
             <SwapIcon />
-            <span>جابه‌جایی</span>
+            <span>{pipCopy.swap}</span>
           </button>
         </div>
       )}
@@ -408,6 +411,7 @@ export function SyncedLightboxPlayer({ item, closing = false }: SyncedLightboxPl
 interface GalleryBlenderPiPProps {
   item: ProjectItem;
   mainVideo: HTMLVideoElement;
+  locale: Locale;
 }
 
 /**
@@ -415,7 +419,8 @@ interface GalleryBlenderPiPProps {
  * Syncs with the zoomed sphere card's HTMLVideoElement, supports 1-click Main ↔ Blender swap
  * while preserving currentTime, and always restores the main video URL on unmount/collapse.
  */
-export function GalleryBlenderPiP({ item, mainVideo }: GalleryBlenderPiPProps) {
+export function GalleryBlenderPiP({ item, mainVideo, locale }: GalleryBlenderPiPProps) {
+  const pipCopy = UI_COPY[locale].pip;
   const pipCardRef = useRef<HTMLDivElement>(null);
   const pipVideoRef = useRef<HTMLVideoElement>(null);
 
@@ -476,8 +481,8 @@ export function GalleryBlenderPiP({ item, mainVideo }: GalleryBlenderPiPProps) {
 
   if (!item.blenderUrl) return null;
 
-  const mainLabel = swapped ? 'مدل بلندر' : 'نسخه اصلی';
-  const pipLabel = swapped ? 'نسخه اصلی' : 'مدل بلندر';
+  const mainLabel = swapped ? pipCopy.blenderLabel : pipCopy.mainLabel;
+  const pipLabel = swapped ? pipCopy.mainLabel : pipCopy.blenderLabel;
 
   return (
     <div
@@ -498,7 +503,7 @@ export function GalleryBlenderPiP({ item, mainVideo }: GalleryBlenderPiPProps) {
           handleSwap();
         }
       }}
-      aria-label={`جابه‌جایی ${mainLabel} با ${pipLabel}`}
+      aria-label={pipCopy.swapAria(mainLabel, pipLabel)}
     >
       <video
         ref={pipVideoRef}
@@ -519,7 +524,9 @@ export function GalleryBlenderPiP({ item, mainVideo }: GalleryBlenderPiPProps) {
         </span>
       </div>
       <div className="kr-gallery-pip-caption">
-        <span>در حال نمایش: {mainLabel}</span>
+        <span>
+          {pipCopy.showingPrefix} {mainLabel}
+        </span>
         <button
           type="button"
           className="kr-pip-swap-btn is-compact"
@@ -529,7 +536,7 @@ export function GalleryBlenderPiP({ item, mainVideo }: GalleryBlenderPiPProps) {
           }}
         >
           <SwapIcon />
-          <span>جابه‌جایی</span>
+          <span>{pipCopy.swap}</span>
         </button>
       </div>
     </div>

@@ -1,13 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { Dock } from './components/Dock';
+import { BrandMark } from './components/BrandMark';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
+import { ThemeSwitcher } from './components/ThemeSwitcher';
+import { AmbientBackdrop } from './components/AmbientBackdrop';
+import {
+  type LiquidTransitionJob,
+  LiquidThemeTransition,
+} from './components/LiquidThemeTransition';
+import { FounderProfileModal } from './components/FounderProfileModal';
 import { GalleryBlenderPiP, SyncedLightboxPlayer } from './components/SyncedPiPPlayer';
 import {
   type ProjectItem,
   type RouteId,
   prefersReducedMotion,
-  toFaDigits,
 } from './data/projects';
+import {
+  type Locale,
+  UI_COPY,
+  applyDocumentLocale,
+  formatDigits,
+  getInitialLocale,
+  getLocalizedProject,
+  saveLocale,
+} from './data/i18n';
+import {
+  type ThemeMode,
+  applyDocumentTheme,
+  getInitialTheme,
+  saveTheme,
+} from './data/theme';
 import { GalleryView } from './views/GalleryView';
 import { ProjectsView } from './views/ProjectsView';
 import { AboutView } from './views/AboutView';
@@ -69,23 +92,39 @@ export default function App() {
   const aboutInst = useRef<AboutView | null>(null);
 
   // React UI state (kept minimal so WebGL views never re-mount)
+  const [locale, setLocale] = useState<Locale>(() => getInitialLocale());
+  const localeRef = useRef<Locale>(locale);
+  localeRef.current = locale;
+  const [isLangSwitching, setIsLangSwitching] = useState(false);
+  const langTimerRef = useRef<number | null>(null);
+  const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
+  const themeRef = useRef<ThemeMode>(theme);
+  themeRef.current = theme;
+  const [liquidJob, setLiquidJob] = useState<LiquidTransitionJob | null>(null);
+  const liquidJobSeqRef = useRef(0);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [chromeVisible, setChromeVisible] = useState(false);
+
   const [captionItem, setCaptionItem] = useState<ProjectItem | null>(null);
   const captionItemRef = useRef<ProjectItem | null>(null);
-  const [counterText, setCounterText] = useState('۰۰۱');
+  const [counterRaw, setCounterRaw] = useState(1);
   const [overviewItem, setOverviewItem] = useState<ProjectItem | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [zoomedGalleryInfo, setZoomedGalleryInfo] = useState<{
     item: ProjectItem;
     video: HTMLVideoElement;
   } | null>(null);
-  const [cursorLabelText, setCursorLabelText] = useState('بررسی');
+  const [cursorLabelText, setCursorLabelText] = useState<string>(() => UI_COPY[getInitialLocale()].gallery.inspect);
   const [lightboxItem, setLightboxItem] = useState<ProjectItem | null>(null);
   const [lightboxClosing, setLightboxClosing] = useState(false);
   const [routeSwitching, setRouteSwitching] = useState(false);
 
+  const copy = UI_COPY[locale];
+
   const revealDock = useCallback(() => {
     if (dockRevealedRef.current || !dockRef.current) return;
     dockRevealedRef.current = true;
+    setChromeVisible(true);
     const dock = dockRef.current;
     if (prefersReducedMotion()) {
       gsap.set(dock, { opacity: 1, y: 0, pointerEvents: 'auto' });
@@ -104,6 +143,69 @@ export default function App() {
         },
       },
     );
+  }, []);
+
+  const handleLanguageChange = useCallback((next: Locale) => {
+    if (next === localeRef.current || isLangSwitching) return;
+    if (langTimerRef.current !== null) {
+      window.clearTimeout(langTimerRef.current);
+      langTimerRef.current = null;
+    }
+
+    const applySwitch = () => {
+      localeRef.current = next;
+      setLocale(next);
+      saveLocale(next);
+      applyDocumentLocale(next);
+      setCursorLabelText(UI_COPY[next].gallery.inspect);
+      galleryInst.current?.setLocale(next);
+      projectsInst.current?.setLocale(next);
+      aboutInst.current?.setLocale(next);
+    };
+
+    if (prefersReducedMotion()) {
+      applySwitch();
+      return;
+    }
+
+    setIsLangSwitching(true);
+    document.body.classList.add('is-lang-switching');
+
+    langTimerRef.current = window.setTimeout(() => {
+      applySwitch();
+      langTimerRef.current = window.setTimeout(() => {
+        document.body.classList.remove('is-lang-switching');
+        setIsLangSwitching(false);
+        langTimerRef.current = null;
+      }, 90);
+    }, 240);
+  }, [isLangSwitching]);
+
+  const commitTheme = useCallback((next: ThemeMode) => {
+    themeRef.current = next;
+    setTheme(next);
+    saveTheme(next);
+    applyDocumentTheme(next);
+    galleryInst.current?.setTheme(next);
+    projectsInst.current?.setTheme(next);
+    aboutInst.current?.setTheme(next);
+  }, []);
+
+  const handleThemeChange = useCallback(
+    (next: ThemeMode) => {
+      if (next === themeRef.current || liquidJob) return;
+      if (prefersReducedMotion()) {
+        commitTheme(next);
+        return;
+      }
+      liquidJobSeqRef.current += 1;
+      setLiquidJob({ id: liquidJobSeqRef.current, target: next });
+    },
+    [commitTheme, liquidJob],
+  );
+
+  const finishLiquidTransition = useCallback(() => {
+    setLiquidJob(null);
   }, []);
 
   const getSectionEl = (route: RouteId): HTMLElement | null => {
@@ -316,7 +418,7 @@ export default function App() {
             }
           },
           onCounterUpdate: (value, visible, exit) => {
-            setCounterText(toFaDigits(String(Math.max(1, Math.min(100, value))).padStart(3, '0')));
+            setCounterRaw(Math.max(1, Math.min(100, value)));
             const el = counterRef.current;
             if (!el) return;
             if (!visible) {
@@ -348,12 +450,12 @@ export default function App() {
               ease: 'power2.out',
             });
           },
-        });
+        }, localeRef.current, themeRef.current);
       } else if (route === 'projects' && !projectsInst.current && projectsCanvasRef.current) {
         projectsInst.current = new ProjectsView(projectsCanvasRef.current, {
           onSelectProject: openLightbox,
           onViewBubble: handleViewBubble,
-        });
+        }, localeRef.current, themeRef.current);
       } else if (route === 'about' && !aboutInst.current && aboutCanvasRef.current) {
         aboutInst.current = new AboutView(aboutCanvasRef.current, {
           onNavigateProjects: () => navigate('projects'),
@@ -371,7 +473,7 @@ export default function App() {
               if (arrow && !prefersReducedMotion()) {
                 scrollArrowTweenRef.current?.kill();
                 scrollArrowTweenRef.current = gsap.to(arrow, {
-                  x: -5,
+                  x: localeRef.current === 'fa' ? -5 : 5,
                   duration: 0.8,
                   ease: 'sine.inOut',
                   yoyo: true,
@@ -389,7 +491,7 @@ export default function App() {
               });
             }
           },
-        });
+        }, localeRef.current, themeRef.current);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -488,6 +590,9 @@ export default function App() {
 
   // Initial mount
   useEffect(() => {
+    applyDocumentLocale(localeRef.current);
+    applyDocumentTheme(themeRef.current);
+
     const initial = parseHashRoute();
     activeRouteRef.current = initial;
     setActiveRoute(initial);
@@ -528,6 +633,8 @@ export default function App() {
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
+      if (langTimerRef.current !== null) window.clearTimeout(langTimerRef.current);
+      document.body.classList.remove('is-lang-switching');
       window.removeEventListener('hashchange', onHashChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       scrollArrowTweenRef.current?.kill();
@@ -541,22 +648,65 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const captionLoc = captionItem ? getLocalizedProject(captionItem, locale) : null;
+  const overviewLoc = overviewItem ? getLocalizedProject(overviewItem, locale) : null;
+  const lightboxLoc = lightboxItem ? getLocalizedProject(lightboxItem, locale) : null;
+  const listSep = locale === 'fa' ? '، ' : ', ';
+  const counterText = formatDigits(String(counterRaw).padStart(3, '0'), locale);
+
   return (
     <>
+      {/* Living Galaxy Starfield (Dark) / Silk White Blue Photons (Light) */}
+      <AmbientBackdrop theme={theme} />
+
+      {/* Viscous Liquid Pour Theme Transition Overlay */}
+      <LiquidThemeTransition
+        job={liquidJob}
+        onCommitTheme={commitTheme}
+        onDone={finishLiquidTransition}
+      />
+
+      {/* Fixed Top-Right Shimmering & Pulsing AMIR AI Brand Mark */}
+      <BrandMark
+        visible={chromeVisible}
+        onClick={() => setProfileOpen(true)}
+        ariaLabel={copy.brandAria}
+      />
+
+      {/* Fixed Top-Left Controls: Bilingual Switcher + Icon-Only Star/Sun Theme Switcher */}
+      <div className="amir-top-left-controls" dir="ltr">
+        <LanguageSwitcher
+          locale={locale}
+          visible={chromeVisible}
+          switching={isLangSwitching}
+          onChange={handleLanguageChange}
+        />
+        <ThemeSwitcher
+          theme={theme}
+          visible={chromeVisible}
+          switching={Boolean(liquidJob)}
+          onChange={handleThemeChange}
+        />
+      </div>
+
       {/* View 1 — Gallery Sphere */}
       <section
         ref={gallerySectionRef}
         className="view-section"
-        aria-label="کره گالری"
+        aria-label={copy.sections.gallery}
         aria-hidden={activeRoute !== 'gallery'}
       >
         <div ref={galleryCanvasRef} className="view-canvas-host" />
 
         <div className="kr-gallery-side kr-gallery-side--left" aria-hidden="true">
-          <span ref={sideLeftSpanRef}>کای رن</span>
+          <span ref={sideLeftSpanRef} className="kr-morph-target">
+            {copy.gallery.sideLeft}
+          </span>
         </div>
         <div className="kr-gallery-side kr-gallery-side--right" aria-hidden="true">
-          <span ref={sideRightSpanRef}>طراح موشن و برند</span>
+          <span ref={sideRightSpanRef} className="kr-morph-target">
+            {copy.gallery.sideRight}
+          </span>
         </div>
 
         <div className="kr-gallery-counter-wrap" aria-hidden="true">
@@ -566,18 +716,18 @@ export default function App() {
         </div>
 
         <div className="kr-gallery-caption" aria-live="polite">
-          <div ref={captionInnerRef} className="kr-gallery-caption-inner" style={{ opacity: 0 }}>
-            {captionItem && (
+          <div ref={captionInnerRef} className="kr-gallery-caption-inner kr-morph-target" style={{ opacity: 0 }}>
+            {captionLoc && (
               <>
-                <span className="kr-gallery-caption-title">{captionItem.title}</span>
-                <span className="kr-gallery-caption-cat">{captionItem.category}</span>
+                <span className="kr-gallery-caption-title">{captionLoc.title}</span>
+                <span className="kr-gallery-caption-cat">{captionLoc.category}</span>
               </>
             )}
           </div>
         </div>
 
-        <div ref={hintRef} className="kr-gallery-hint" aria-hidden="true">
-          برای کاوش بکشید
+        <div ref={hintRef} className="kr-gallery-hint kr-morph-target" aria-hidden="true">
+          {copy.gallery.hint}
         </div>
 
         <div
@@ -585,32 +735,38 @@ export default function App() {
           className={`kr-overview${overviewOpen ? ' is-open' : ''}`}
           role="dialog"
           aria-modal="false"
-          aria-label={overviewItem ? `معرفی ${overviewItem.title}` : 'معرفی پروژه'}
+          aria-label={
+            overviewLoc
+              ? `${copy.gallery.overviewAriaPrefix} ${overviewLoc.title}`
+              : copy.gallery.overviewFallbackAria
+          }
           aria-hidden={!overviewOpen}
         >
-          {overviewItem && (
+          {overviewItem && overviewLoc && (
             <>
               <div className="kr-overview-head">
-                <div className="kr-overview-meta">
-                  <h2 className="kr-overview-title">{overviewItem.title}</h2>
+                <div className="kr-overview-meta kr-morph-target">
+                  <h2 className="kr-overview-title">{overviewLoc.title}</h2>
                   <span className="kr-overview-cat">
-                    {overviewItem.category}، {overviewItem.year}
+                    {overviewLoc.category}
+                    {listSep}
+                    {overviewLoc.year}
                   </span>
                 </div>
                 <button
                   type="button"
-                  className="kr-close-btn"
+                  className="kr-close-btn kr-morph-target"
                   onClick={() => galleryInst.current?.collapseZoom()}
                 >
-                  بستن
+                  {copy.gallery.close}
                 </button>
               </div>
-              <p className="kr-overview-desc">{overviewItem.description}</p>
-              <div className="kr-overview-tags">
-                <span className="kr-overview-tag">ویدیو پیش‌نمایش</span>
-                <span className="kr-overview-tag">رندر سه‌بعدی</span>
+              <p className="kr-overview-desc kr-morph-target">{overviewLoc.description}</p>
+              <div className="kr-overview-tags kr-morph-target">
+                <span className="kr-overview-tag">{copy.gallery.tags.preview}</span>
+                <span className="kr-overview-tag">{copy.gallery.tags.render3d}</span>
                 {overviewItem.blenderUrl && (
-                  <span className="kr-overview-tag">مقایسه هم‌زمان بلندر</span>
+                  <span className="kr-overview-tag">{copy.gallery.tags.blenderSync}</span>
                 )}
               </div>
             </>
@@ -622,6 +778,7 @@ export default function App() {
             key={zoomedGalleryInfo.item.id}
             item={zoomedGalleryInfo.item}
             mainVideo={zoomedGalleryInfo.video}
+            locale={locale}
           />
         )}
       </section>
@@ -630,7 +787,7 @@ export default function App() {
       <section
         ref={projectsSectionRef}
         className="view-section"
-        aria-label="فهرست پروژه‌ها"
+        aria-label={copy.sections.projects}
         aria-hidden={activeRoute !== 'projects'}
       >
         <div ref={projectsCanvasRef} className="view-canvas-host" />
@@ -640,14 +797,14 @@ export default function App() {
       <section
         ref={aboutSectionRef}
         className="view-section"
-        aria-label="درباره کای رن"
+        aria-label={copy.sections.about}
         aria-hidden={activeRoute !== 'about'}
       >
         <div ref={aboutCanvasRef} className="view-canvas-host" />
-        <div ref={scrollHintRef} className="kr-scroll-hint" aria-hidden="true">
-          <span>اسکرول</span>
+        <div ref={scrollHintRef} className="kr-scroll-hint kr-morph-target" aria-hidden="true">
+          <span>{copy.about.scrollHint}</span>
           <span ref={scrollArrowRef} className="kr-scroll-hint-arrow">
-            ←
+            {copy.about.arrow}
           </span>
         </div>
       </section>
@@ -657,7 +814,7 @@ export default function App() {
         {cursorLabelText}
       </div>
       <div ref={viewBubbleRef} className="kr-view-bubble" aria-hidden="true">
-        نمایش
+        {copy.projects.viewBubble}
       </div>
 
       {/* Projects Lightbox Modal */}
@@ -666,7 +823,7 @@ export default function App() {
         className={`kr-lightbox${lightboxItem ? ' is-open' : ''}`}
         role="dialog"
         aria-modal="true"
-        aria-label={lightboxItem ? lightboxItem.title : 'پیش‌نمایش پروژه'}
+        aria-label={lightboxLoc ? lightboxLoc.title : copy.projects.lightboxFallbackAria}
         aria-hidden={!lightboxItem}
         onClick={(e) => {
           if (e.target === lightboxRef.current) {
@@ -677,30 +834,50 @@ export default function App() {
         <div ref={lightboxInnerRef} className="kr-lightbox-inner">
           <div className="kr-lightbox-video-wrap">
             {lightboxItem && (
-              <SyncedLightboxPlayer key={lightboxItem.id} item={lightboxItem} closing={lightboxClosing} />
+              <SyncedLightboxPlayer
+                key={lightboxItem.id}
+                item={lightboxItem}
+                locale={locale}
+                closing={lightboxClosing}
+              />
             )}
           </div>
-          {lightboxItem && (
+          {lightboxItem && lightboxLoc && (
             <div className="kr-lightbox-meta">
-              <div className="kr-lightbox-copy">
+              <div className="kr-lightbox-copy kr-morph-target">
                 <div className="kr-lightbox-title-row">
-                  <h2 className="kr-lightbox-title">{lightboxItem.title}</h2>
+                  <h2 className="kr-lightbox-title">{lightboxLoc.title}</h2>
                   <span className="kr-lightbox-cat">
-                    {lightboxItem.category}، {lightboxItem.year}
+                    {lightboxLoc.category}
+                    {listSep}
+                    {lightboxLoc.year}
                   </span>
                 </div>
-                <p className="kr-lightbox-desc">{lightboxItem.description}</p>
+                <p className="kr-lightbox-desc">{lightboxLoc.description}</p>
               </div>
-              <button type="button" className="kr-close-btn" onClick={closeLightbox}>
-                بستن
+              <button type="button" className="kr-close-btn kr-morph-target" onClick={closeLightbox}>
+                {copy.gallery.close}
               </button>
             </div>
           )}
         </div>
       </div>
 
+      {/* Founder Bio & Contact Overlay (opened by clicking AMIR AI logo) */}
+      <FounderProfileModal
+        open={profileOpen}
+        locale={locale}
+        onClose={() => setProfileOpen(false)}
+      />
+
       {/* Floating Dock Navbar */}
-      <Dock ref={dockRef} activeRoute={activeRoute} onNavigate={(r) => navigate(r)} />
+      <Dock
+        ref={dockRef}
+        activeRoute={activeRoute}
+        locale={locale}
+        onNavigate={(r) => navigate(r)}
+        onBrandClick={() => setProfileOpen(true)}
+      />
     </>
   );
 }

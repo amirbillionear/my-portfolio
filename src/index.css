@@ -42,7 +42,7 @@
 }
 
 :root {
-  --bg: #0c0c0d;
+  --bg: #07080d;
   --ink: #ededeb;
   --mute: #8a8a88;
   --pill: #1c1c1e;
@@ -51,6 +51,15 @@
   --sans: "PeydaWeb", ui-sans-serif, system-ui, sans-serif;
   --serif: "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-theme="light"] {
+  --bg: #f7faff;
+  --ink: #0f172a;
+  --mute: #51627c;
+  --pill: rgba(255, 255, 255, 0.78);
+  --pill-h: rgba(235, 244, 255, 0.96);
+  --line: rgba(15, 23, 42, 0.1);
 }
 
 *,
@@ -71,9 +80,48 @@ body,
   background: var(--bg);
   color: var(--ink);
   font-family: var(--sans);
-  direction: rtl;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+html[dir="rtl"] body {
+  direction: rtl;
+}
+
+html[dir="ltr"] body {
+  direction: ltr;
+}
+
+html[dir="ltr"] .kr-dock-tab-label {
+  margin-left: 0;
+  margin-right: 0;
+  transition:
+    max-width 0.7s var(--ease),
+    margin-right 0.7s var(--ease),
+    opacity 0.4s var(--ease);
+}
+
+html[dir="ltr"] .kr-dock-tab.is-active .kr-dock-tab-label {
+  margin-left: 0;
+  margin-right: 5px;
+}
+
+html[dir="ltr"] .kr-overview,
+html[dir="ltr"] .kr-lightbox-meta,
+html[dir="ltr"] .kr-fb-card,
+html[dir="ltr"] .kr-fb-stop,
+html[dir="ltr"] .kr-fb-stop-link {
+  text-align: left;
+}
+
+html[dir="ltr"] .kr-menu-note,
+html[dir="ltr"] .kr-menu-row {
+  text-align: left;
+}
+
+html[dir="ltr"] .kr-gallery-pip {
+  left: 20px;
+  right: auto;
 }
 
 button,
@@ -88,7 +136,8 @@ a {
   inset: 0;
   width: 100%;
   height: 100%;
-  background: var(--bg);
+  z-index: 2;
+  background: transparent;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -728,7 +777,7 @@ a {
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  background: var(--bg);
+  background: transparent;
   color: var(--ink);
   padding: 64px 16px 120px;
 }
@@ -931,7 +980,7 @@ a {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: var(--bg);
+  background: transparent;
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -1304,3 +1353,935 @@ a {
     display: none;
   }
 }
+
+/* =====================================================================
+   AMIR AI Brand Mark (Shimmer + Pulse) & Bilingual Switcher
+   ===================================================================== */
+@keyframes amirShimmer {
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+
+@keyframes amirBreath {
+  0%,
+  100% {
+    opacity: 0.92;
+    transform: scale(1);
+    filter: drop-shadow(0 0 8px rgba(237, 237, 235, 0.14));
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+    filter: drop-shadow(0 0 18px rgba(255, 255, 255, 0.42));
+  }
+}
+
+@keyframes amirPulseDot {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.85;
+    box-shadow: 0 0 0 0 rgba(237, 237, 235, 0.45);
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 1;
+    box-shadow: 0 0 0 6px rgba(237, 237, 235, 0);
+  }
+}
+
+.amir-logo-text {
+  display: inline-block;
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+  background: linear-gradient(
+    110deg,
+    rgba(210, 210, 206, 0.72) 0%,
+    rgba(237, 237, 235, 0.9) 34%,
+    #ffffff 48%,
+    rgba(216, 224, 255, 1) 52%,
+    rgba(237, 237, 235, 0.9) 64%,
+    rgba(195, 195, 192, 0.72) 100%
+  );
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation:
+    amirShimmer 3.8s linear infinite,
+    amirBreath 2.6s ease-in-out infinite;
+  will-change: background-position, transform, opacity, filter;
+}
+
+.amir-logo-text.is-dock {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+}
+
+/* Always pinned at top-right regardless of RTL/LTR */
+.amir-top-brand {
+  position: fixed;
+  top: 18px;
+  right: 22px;
+  left: auto;
+  z-index: 48;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(20, 20, 22, 0.62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  direction: ltr;
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+  transition:
+    opacity 0.7s var(--ease),
+    transform 0.7s var(--ease),
+    border-color 0.25s var(--ease),
+    background-color 0.25s var(--ease);
+}
+
+.amir-top-brand.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.amir-top-brand:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(28, 28, 32, 0.78);
+}
+
+.amir-top-brand .amir-logo-text {
+  font-size: 13px;
+}
+
+.amir-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #ededeb;
+  flex-shrink: 0;
+  animation: amirPulseDot 2.1s ease-in-out infinite;
+}
+
+/* Fixed top-left control cluster: FA/EN switcher + Star/Sun theme switcher */
+.amir-top-left-controls {
+  position: fixed;
+  top: 18px;
+  left: 22px;
+  right: auto;
+  z-index: 48;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  direction: ltr;
+}
+
+.amir-lang-switcher,
+.amir-theme-switcher {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(20, 20, 24, 0.62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+  transition:
+    opacity 0.7s var(--ease),
+    transform 0.7s var(--ease),
+    border-color 0.25s var(--ease),
+    background-color 0.35s var(--ease),
+    box-shadow 0.35s var(--ease);
+}
+
+.amir-lang-switcher.is-visible,
+.amir-theme-switcher.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.amir-lang-thumb,
+.amir-theme-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+  transition: transform 0.45s var(--ease), background-color 0.3s var(--ease), border-color 0.3s var(--ease);
+}
+
+.amir-lang-thumb.is-en,
+.amir-theme-thumb.is-light {
+  transform: translateX(100%);
+}
+
+.amir-lang-btn {
+  position: relative;
+  z-index: 1;
+  min-width: 38px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.3s var(--ease);
+}
+
+.amir-lang-btn.is-active {
+  color: var(--ink);
+}
+
+.amir-theme-btn {
+  position: relative;
+  z-index: 1;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.3s var(--ease), transform 0.35s var(--ease);
+}
+
+.amir-theme-btn:hover {
+  transform: scale(1.08);
+}
+
+.amir-theme-btn.is-active {
+  color: var(--ink);
+}
+
+.amir-theme-btn .amir-icon-star,
+.amir-theme-btn .amir-icon-sun {
+  transition: transform 0.5s var(--ease), filter 0.35s var(--ease);
+}
+
+.amir-theme-btn.is-active .amir-icon-star {
+  color: #dbeafe;
+  filter: drop-shadow(0 0 6px rgba(147, 197, 253, 0.72));
+}
+
+.amir-theme-btn.is-active .amir-icon-sun {
+  color: #2563eb;
+  transform: rotate(30deg);
+  filter: drop-shadow(0 0 7px rgba(59, 130, 246, 0.55));
+}
+
+/* Living Ambient Backdrop & Liquid Theme Transition */
+.amir-ambient-backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  display: block;
+}
+
+.amir-liquid-transition {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 9990;
+  pointer-events: none;
+  opacity: 0;
+  display: block;
+}
+
+.amir-liquid-transition.is-active {
+  opacity: 1;
+}
+
+/* Light Photon Mode overrides */
+:root[data-theme="light"] .amir-logo-text {
+  background: linear-gradient(
+    110deg,
+    rgba(15, 23, 42, 0.88) 0%,
+    rgba(30, 58, 138, 0.94) 36%,
+    #2563eb 50%,
+    #0ea5e9 55%,
+    rgba(15, 23, 42, 0.92) 72%,
+    rgba(30, 41, 59, 0.88) 100%
+  );
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 10px rgba(59, 130, 246, 0.16));
+}
+
+:root[data-theme="light"] .amir-pulse-dot {
+  background: #2563eb;
+  box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45);
+}
+
+:root[data-theme="light"] .amir-top-brand,
+:root[data-theme="light"] .amir-lang-switcher,
+:root[data-theme="light"] .amir-theme-switcher {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(37, 99, 235, 0.16);
+  box-shadow: 0 10px 30px rgba(37, 99, 235, 0.1);
+}
+
+:root[data-theme="light"] .amir-top-brand:hover {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(37, 99, 235, 0.3);
+}
+
+:root[data-theme="light"] .amir-lang-thumb,
+:root[data-theme="light"] .amir-theme-thumb {
+  background: rgba(37, 99, 235, 0.11);
+  border-color: rgba(37, 99, 235, 0.22);
+}
+
+:root[data-theme="light"] .kr-dock {
+  background: rgba(255, 255, 255, 0.76);
+  border-color: rgba(37, 99, 235, 0.14);
+  box-shadow: 0 14px 40px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(255, 255, 255, 0.65) inset;
+}
+
+:root[data-theme="light"] .kr-dock-divider {
+  background: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .kr-dock-tab:hover,
+:root[data-theme="light"] .kr-dock-menu-btn:hover {
+  background: rgba(37, 99, 235, 0.08);
+}
+
+:root[data-theme="light"] .kr-dock-tab.is-active {
+  background: rgba(37, 99, 235, 0.12);
+}
+
+:root[data-theme="light"] .kr-menu-panel {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(37, 99, 235, 0.15);
+  box-shadow: 0 18px 46px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .kr-overview {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-color: rgba(37, 99, 235, 0.15);
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .kr-overview-desc,
+:root[data-theme="light"] .kr-lightbox-desc {
+  color: #334155;
+}
+
+:root[data-theme="light"] .kr-overview-tag {
+  background: rgba(37, 99, 235, 0.08);
+  color: #1e3a8a;
+}
+
+:root[data-theme="light"] .kr-close-btn {
+  background: rgba(15, 23, 42, 0.07);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .kr-close-btn:hover {
+  background: rgba(37, 99, 235, 0.14);
+}
+
+:root[data-theme="light"] .kr-lightbox {
+  background: rgba(244, 248, 255, 0.86);
+}
+
+:root[data-theme="light"] .kr-cursor-label,
+:root[data-theme="light"] .kr-view-bubble {
+  background: rgba(15, 23, 42, 0.9);
+  color: #f8fafc;
+}
+
+:root[data-theme="light"] .kr-sphere-fb-plane {
+  background: linear-gradient(135deg, #e2ecfb 0%, #f1f5fb 100%);
+  box-shadow: 0 10px 30px rgba(30, 64, 175, 0.14);
+}
+
+:root[data-theme="light"] .kr-sphere-fb-fallback-label {
+  color: rgba(15, 23, 42, 0.45);
+}
+
+:root[data-theme="light"] .kr-fb-media {
+  background: #e2ecfa;
+  box-shadow: 0 8px 26px rgba(30, 64, 175, 0.09);
+}
+
+:root[data-theme="light"] .kr-fb-chip {
+  background: rgba(255, 255, 255, 0.84);
+  color: #0f172a;
+  border: 1px solid rgba(37, 99, 235, 0.14);
+}
+
+:root[data-theme="light"] .kr-gallery-pip {
+  border-color: rgba(37, 99, 235, 0.35);
+  box-shadow: 0 16px 40px rgba(30, 64, 175, 0.22);
+}
+
+:root[data-theme="light"] .kr-gallery-pip-caption > span {
+  background: rgba(255, 255, 255, 0.88);
+  color: #0f172a;
+  border-color: rgba(37, 99, 235, 0.18);
+}
+
+/* Smooth blur + slide morph during language switch */
+.kr-morph-target {
+  transition:
+    opacity 0.32s var(--ease),
+    filter 0.32s var(--ease),
+    transform 0.38s var(--ease);
+}
+
+body.is-lang-switching .kr-morph-target,
+body.is-lang-switching .view-canvas-host canvas,
+body.is-lang-switching .kr-fb-headline,
+body.is-lang-switching .kr-fb-card-title,
+body.is-lang-switching .kr-fb-card-cat,
+body.is-lang-switching .kr-fb-chip,
+body.is-lang-switching .kr-fb-footer,
+body.is-lang-switching .kr-fb-about-hero,
+body.is-lang-switching .kr-fb-stops {
+  opacity: 0 !important;
+  filter: blur(5px) !important;
+  transform: translateY(-4px) !important;
+}
+
+.view-canvas-host canvas,
+.kr-fb-headline,
+.kr-fb-card-title,
+.kr-fb-card-cat,
+.kr-fb-chip,
+.kr-fb-footer,
+.kr-fb-about-hero,
+.kr-fb-stops {
+  transition:
+    opacity 0.36s var(--ease),
+    filter 0.36s var(--ease),
+    transform 0.38s var(--ease);
+}
+
+@media (max-width: 640px) {
+  .amir-top-brand {
+    top: 12px;
+    right: 12px;
+    padding: 6px 11px;
+    gap: 7px;
+  }
+
+  .amir-top-brand .amir-logo-text {
+    font-size: 11px;
+    letter-spacing: 0.13em;
+  }
+
+  .amir-top-left-controls {
+    top: 12px;
+    left: 12px;
+    gap: 6px;
+  }
+
+  .amir-lang-switcher,
+  .amir-theme-switcher {
+    padding: 3px;
+  }
+
+  .amir-lang-btn {
+    min-width: 34px;
+    height: 24px;
+    font-size: 10px;
+  }
+
+  .amir-theme-btn {
+    width: 26px;
+    height: 24px;
+  }
+
+  .kr-gallery-pip {
+    top: 56px;
+  }
+}
+
+.kr-sphere-fb-wordmark .amir-logo-text {
+  font-size: clamp(24px, 3vw, 36px);
+  letter-spacing: 0.2em;
+}
+
+.kr-sphere-fb-wordmark {
+  opacity: 0;
+}
+
+/* =====================================================================
+   Founder Profile Overlay (AMIR AI Logo Click — Cinematic Subtitles)
+   ===================================================================== */
+.amir-profile-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(5, 6, 11, 0.78);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  transition:
+    opacity 0.45s var(--ease),
+    visibility 0.45s var(--ease);
+}
+
+.amir-profile-modal.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.amir-profile-card {
+  width: min(920px, 100%);
+  max-height: min(90vh, 760px);
+  display: flex;
+  flex-direction: column;
+  padding: 22px 26px 28px;
+  border-radius: 20px;
+  background: linear-gradient(
+    145deg,
+    rgba(16, 18, 28, 0.88) 0%,
+    rgba(10, 11, 18, 0.94) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 32px 90px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(147, 197, 253, 0.06) inset;
+  transform: translateY(18px) scale(0.97);
+  transition: transform 0.6s var(--ease);
+  overflow-y: auto;
+  margin: auto;
+}
+
+.amir-profile-modal.is-open .amir-profile-card {
+  transform: translateY(0) scale(1);
+}
+
+.amir-profile-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.amir-profile-brand-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  direction: ltr;
+}
+
+.amir-profile-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.amir-profile-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.25s var(--ease), transform 0.35s var(--ease);
+}
+
+.amir-profile-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  transform: rotate(-28deg);
+}
+
+.amir-profile-body {
+  display: grid;
+  grid-template-columns: minmax(220px, 310px) 1fr;
+  gap: 34px;
+  align-items: center;
+}
+
+.amir-profile-portrait-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 310px;
+  margin: 0 auto;
+}
+
+.amir-profile-portrait-glow {
+  position: absolute;
+  inset: -14px;
+  border-radius: 26px;
+  background: radial-gradient(
+    circle at 50% 35%,
+    rgba(96, 165, 250, 0.26) 0%,
+    rgba(59, 130, 246, 0.06) 55%,
+    transparent 78%
+  );
+  filter: blur(18px);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s var(--ease) 0.15s;
+}
+
+.amir-profile-modal.is-open .amir-profile-portrait-glow {
+  opacity: 1;
+}
+
+.amir-profile-portrait {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #141722;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.52);
+}
+
+.amir-profile-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  display: block;
+  transform: scale(1.06);
+  opacity: 0.7;
+  transition: transform 1.6s var(--ease), opacity 0.9s var(--ease);
+}
+
+.amir-profile-modal.is-open .amir-profile-portrait img {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.amir-profile-story {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* Cinematic sequential subtitle transition */
+.amir-sub-line {
+  opacity: 0;
+  transform: translateY(14px);
+  filter: blur(6px);
+  transition:
+    opacity 0.75s var(--ease),
+    transform 0.85s var(--ease),
+    filter 0.7s var(--ease);
+  will-change: opacity, transform, filter;
+}
+
+.amir-sub-line.is-shown {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+
+.amir-profile-eyebrow {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 500;
+  color: #93c5fd;
+  letter-spacing: 0.04em;
+  margin-bottom: -6px;
+}
+
+.amir-profile-name {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(30px, 4.2vw, 44px);
+  line-height: 1.22;
+  color: var(--ink);
+  margin: 0;
+}
+
+.amir-profile-lead {
+  font-family: var(--sans);
+  font-weight: 500;
+  font-size: clamp(14px, 1.55vw, 17px);
+  line-height: 1.65;
+  color: #dbeafe;
+  margin: 0;
+}
+
+.amir-profile-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-top: 6px;
+}
+
+.amir-profile-text {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(16px, 1.75vw, 20px);
+  line-height: 1.65;
+  color: rgba(237, 237, 235, 0.88);
+  margin: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 1.5px solid rgba(147, 197, 253, 0.35);
+}
+
+.amir-profile-progress {
+  position: relative;
+  height: 1.5px;
+  width: 100%;
+  margin: 8px 0 4px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  border-radius: 99px;
+}
+
+.amir-profile-progress > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6, #93c5fd, #e0f2fe);
+  transform-origin: right center;
+  transition: transform 0.65s var(--ease);
+}
+
+html[dir="ltr"] .amir-profile-progress > span {
+  transform-origin: left center;
+}
+
+.amir-profile-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.amir-profile-phone-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.amir-profile-phone-label {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mute);
+}
+
+.amir-profile-phone-num {
+  font-family: var(--sans);
+  font-size: clamp(17px, 2vw, 22px);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #f8fafc;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid rgba(147, 197, 253, 0.4);
+  padding-bottom: 1px;
+  transition: color 0.25s var(--ease), border-color 0.25s var(--ease);
+}
+
+.amir-profile-phone-num:hover {
+  color: #93c5fd;
+  border-color: #93c5fd;
+}
+
+.amir-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.amir-profile-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.25s var(--ease),
+    border-color 0.25s var(--ease),
+    transform 0.25s var(--ease);
+}
+
+.amir-profile-action:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: translateY(-1px);
+}
+
+.amir-profile-action.is-primary {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #eff6ff;
+}
+
+.amir-profile-action.is-primary:hover {
+  background: rgba(59, 130, 246, 0.3);
+}
+
+.amir-profile-action.is-whatsapp {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(74, 222, 128, 0.38);
+  color: #dcfce7;
+}
+
+.amir-profile-action.is-whatsapp:hover {
+  background: rgba(34, 197, 94, 0.24);
+}
+
+/* Light Photon Mode overrides for Founder Profile Modal */
+:root[data-theme="light"] .amir-profile-modal {
+  background: rgba(244, 248, 255, 0.8);
+}
+
+:root[data-theme="light"] .amir-profile-card {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(244, 249, 255, 0.96) 100%
+  );
+  border-color: rgba(37, 99, 235, 0.16);
+  box-shadow:
+    0 32px 90px rgba(30, 64, 175, 0.16),
+    0 0 0 1px rgba(255, 255, 255, 0.8) inset;
+}
+
+:root[data-theme="light"] .amir-profile-icon-btn {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.18);
+  color: #1e3a8a;
+}
+
+:root[data-theme="light"] .amir-profile-portrait {
+  border-color: rgba(37, 99, 235, 0.22);
+  box-shadow: 0 22px 48px rgba(30, 64, 175, 0.18);
+}
+
+:root[data-theme="light"] .amir-profile-eyebrow {
+  color: #2563eb;
+}
+
+:root[data-theme="light"] .amir-profile-lead {
+  color: #1e3a8a;
+}
+
+:root[data-theme="light"] .amir-profile-text {
+  color: #334155;
+  border-inline-start-color: rgba(37, 99, 235, 0.35);
+}
+
+:root[data-theme="light"] .amir-profile-progress {
+  background: rgba(37, 99, 235, 0.1);
+}
+
+:root[data-theme="light"] .amir-profile-phone-num {
+  color: #0f172a;
+  border-bottom-color: rgba(37, 99, 235, 0.45);
+}
+
+:root[data-theme="light"] .amir-profile-phone-num:hover {
+  color: #2563eb;
+}
+
+:root[data-theme="light"] .amir-profile-action {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .amir-profile-action.is-primary {
+  background: rgba(37, 99, 235, 0.1);
+  border-color: rgba(37, 99, 235, 0.32);
+  color: #1d4ed8;
+}
+
+:root[data-theme="light"] .amir-profile-action.is-whatsapp {
+  background: rgba(22, 163, 74, 0.1);
+  border-color: rgba(22, 163, 74, 0.32);
+  color: #15803d;
+}
+
+@media (max-width: 760px) {
+  .amir-profile-card {
+    padding: 16px 16px 22px;
+    max-height: 92vh;
+  }
+
+  .amir-profile-body {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .amir-profile-portrait-wrap {
+    max-width: 210px;
+  }
+
+  .amir-profile-story {
+    gap: 10px;
+  }
+}
+

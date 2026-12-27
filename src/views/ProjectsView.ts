@@ -13,9 +13,10 @@ import {
   prefersReducedMotion,
   scheduleAfterDraw,
   supportsHalfFloatRT,
-  toFaDigits,
   waitForFonts,
 } from '../data/projects';
+import { type Locale, UI_COPY, formatDigits, getLocalizedProject } from '../data/i18n';
+import type { ThemeMode } from '../data/theme';
 
 export interface ProjectsCallbacks {
   onSelectProject: (item: ProjectItem) => void;
@@ -150,8 +151,9 @@ const POST_FRAG = `
     float signDir = tBot > tTop ? 1.0 : -1.0;
 
     if (t <= 0.0001) {
-      vec3 col = texture2D(tScene, vUv).rgb;
-      gl_FragColor = vec4(linearToSrgb(col), 1.0);
+      vec4 tex = texture2D(tScene, vUv);
+      vec3 col = tex.a > 0.001 ? tex.rgb / tex.a : vec3(0.0);
+      gl_FragColor = vec4(linearToSrgb(col), tex.a);
       return;
     }
 
@@ -161,25 +163,29 @@ const POST_FRAG = `
     // 16-sample spectral dispersion along y
     float spread = (t - 0.5) * 0.01 * distortion * 30.0;
     vec3 colSum = vec3(0.0);
+    float alphaSum = 0.0;
     vec3 wSum = vec3(0.0);
 
     for (int i = 0; i < 16; i++) {
       float st = float(i) / 15.0;
       float oy = (st - 0.5) * spread;
       vec2 suv = vec2(refrUv.x, clamp(refrUv.y + oy, 0.001, 0.999));
-      vec3 s = texture2D(tScene, suv).rgb;
+      vec4 s = texture2D(tScene, suv);
 
       float wr = smoothstep(0.8, 0.2, st);
       float wg = smoothstep(0.0, 0.5, st) * smoothstep(1.0, 0.5, st);
       float wb = smoothstep(0.2, 0.8, st);
       vec3 w = vec3(wr, wg, wb);
 
-      colSum += s * w;
+      colSum += s.rgb * w;
+      alphaSum += s.a * (wr + wg + wb) / 3.0;
       wSum += w;
     }
 
+    float outAlpha = clamp(alphaSum / max((wSum.r + wSum.g + wSum.b) / 3.0, 0.0001), 0.0, 1.0);
     vec3 outCol = colSum / max(wSum, vec3(0.0001));
-    gl_FragColor = vec4(linearToSrgb(outCol), 1.0);
+    if (outAlpha > 0.001) outCol /= outAlpha;
+    gl_FragColor = vec4(linearToSrgb(outCol), outAlpha);
   }
 `;
 
@@ -269,6 +275,17 @@ export class ProjectsView {
   private dummyTex = makeDummyTexture();
 
   private loadQueue = new VideoLoadQueue(getPerfProfile().maxConcurrentLoads);
+  private locale: Locale = 'fa';
+  private theme: ThemeMode = 'dark';
+  private fallbackHeadEl: HTMLHeadingElement | null = null;
+  private fallbackFooterEl: HTMLParagraphElement | null = null;
+  private fallbackCardRefs: Array<{
+    item: ProjectItem;
+    idx: number;
+    chip: HTMLSpanElement;
+    title: HTMLSpanElement;
+    cat: HTMLSpanElement;
+  }> = [];
   private isSoftwareGl = false;
   private isTouch = isTouchDevice();
   private reducedMotion = prefersReducedMotion();
@@ -323,12 +340,19 @@ export class ProjectsView {
     this.contextLost = false;
   };
 
-  constructor(container: HTMLElement, cb: ProjectsCallbacks) {
+  constructor(
+    container: HTMLElement,
+    cb: ProjectsCallbacks,
+    initialLocale: Locale = 'fa',
+    initialTheme: ThemeMode = 'dark',
+  ) {
     this.container = container;
     this.cb = cb;
+    this.locale = initialLocale;
+    this.theme = initialTheme;
 
     this.renderer = createSafeWebGLRenderer({
-      alpha: false,
+      alpha: true,
       antialias: true,
     });
     if (!this.renderer) {
@@ -341,13 +365,12 @@ export class ProjectsView {
     this.dpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.setClearColor(0x0c0c0d, 1);
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(this.vw, this.vh);
     this.container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0c0c0d);
     this.scene.add(this.contentGroup);
 
     this.camera = new THREE.PerspectiveCamera(35, this.vw / Math.max(1, this.vh), 10, 10000);
@@ -384,9 +407,11 @@ export class ProjectsView {
     wrap.className = 'kr-fb-scroll';
     wrap.style.touchAction = 'pan-y';
 
+    const pCopy = UI_COPY[this.locale].projects;
     const head = document.createElement('h1');
     head.className = 'kr-fb-headline';
-    head.innerHTML = '<strong>گزیده‌ای از </strong>وب‌سایت‌های موشن و تعاملی';
+    head.innerHTML = `<strong>${pCopy.headlineStrong}</strong>${pCopy.headlineRest}`;
+    this.fallbackHeadEl = head;
     wrap.appendChild(head);
 
     const grid = document.createElement('div');
@@ -515,18 +540,23 @@ export class ProjectsView {
       media.appendChild(poster);
       media.appendChild(video);
 
+      const loc = getLocalizedProject(item, this.locale);
+      const numStr = formatDigits(String(idx + 1).padStart(2, '0'), this.locale);
       const chip = document.createElement('span');
       chip.className = 'kr-fb-chip';
-      chip.textContent = `${toFaDigits(String(idx + 1).padStart(2, '0'))}  ${item.category}`;
+      chip.textContent = `${numStr}  ${loc.category}`;
       media.appendChild(chip);
 
       const title = document.createElement('span');
       title.className = 'kr-fb-card-title';
-      title.textContent = item.title;
+      title.textContent = loc.title;
 
       const cat = document.createElement('span');
       cat.className = 'kr-fb-card-cat';
-      cat.textContent = `${item.category}، ${item.year}`;
+      const sep = this.locale === 'fa' ? '، ' : ', ';
+      cat.textContent = `${loc.category}${sep}${loc.year}`;
+
+      this.fallbackCardRefs.push({ item, idx, chip, title, cat });
 
       card.appendChild(media);
       card.appendChild(title);
@@ -574,7 +604,8 @@ export class ProjectsView {
 
     const footer = document.createElement('p');
     footer.className = 'kr-fb-footer';
-    footer.textContent = 'کای رن — فهرست آثار ۱۳۹۸–۱۴۰۵';
+    footer.textContent = UI_COPY[this.locale].projects.footer;
+    this.fallbackFooterEl = footer;
     wrap.appendChild(footer);
 
     this.container.appendChild(wrap);
@@ -676,40 +707,51 @@ export class ProjectsView {
     hb.height = h;
     hb.mesh.scale.set(w, h, 1);
 
+    const isRtl = this.locale === 'fa';
+    const pCopy = UI_COPY[this.locale].projects;
+
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.direction = 'rtl';
-    ctx.fillStyle = '#ededeb';
+    ctx.direction = isRtl ? 'rtl' : 'ltr';
+    ctx.fillStyle = this.theme === 'light' ? '#0f172a' : '#ededeb';
     ctx.textBaseline = 'middle';
 
     const isPhone = this.vw <= 640;
     if (isPhone) {
-      const line1 = scrambleText('گزیده‌ای از وب‌سایت‌های', progress, this.headlineSeedsA);
-      const line2 = scrambleText('موشن و تعاملی', progress, this.headlineSeedsB);
+      const line1 = scrambleText(pCopy.headlineMobile1, progress, this.headlineSeedsA);
+      const line2 = scrambleText(pCopy.headlineMobile2, progress, this.headlineSeedsB);
       ctx.textAlign = 'center';
       ctx.font = '500 15px "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
       ctx.fillText(line1, w * 0.5, 22);
       ctx.font = '400 16px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
       ctx.fillText(line2, w * 0.5, 44);
     } else {
-      const partA = 'گزیده‌ای از ';
-      const partB = 'وب‌سایت‌های موشن و تعاملی';
+      const partA = pCopy.headlineStrong;
+      const partB = pCopy.headlineRest;
       ctx.font = '500 16px "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
       const wA = ctx.measureText(partA).width;
       ctx.font = '400 18px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
       const wB = ctx.measureText(partB).width;
       const totalW = wA + wB;
-      const rightEdge = (w + totalW) * 0.5;
 
       const sA = scrambleText(partA, progress, this.headlineSeedsA);
       const sB = scrambleText(partB, progress, this.headlineSeedsC);
 
-      ctx.textAlign = 'right';
-      ctx.font = '500 16px "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
-      ctx.fillText(sA, rightEdge, h * 0.5);
-
-      ctx.font = '400 18px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
-      ctx.fillText(sB, rightEdge - wA, h * 0.5 + 0.5);
+      if (isRtl) {
+        const rightEdge = (w + totalW) * 0.5;
+        ctx.textAlign = 'right';
+        ctx.font = '500 16px "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
+        ctx.fillText(sA, rightEdge, h * 0.5);
+        ctx.font = '400 18px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
+        ctx.fillText(sB, rightEdge - wA, h * 0.5 + 0.5);
+      } else {
+        const leftEdge = (w - totalW) * 0.5;
+        ctx.textAlign = 'left';
+        ctx.font = '500 16px "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
+        ctx.fillText(sA, leftEdge, h * 0.5);
+        ctx.font = '400 18px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
+        ctx.fillText(sB, leftEdge + wA, h * 0.5 + 0.5);
+      }
     }
 
     hb.tex.needsUpdate = true;
@@ -722,18 +764,19 @@ export class ProjectsView {
     maxWidth = 600,
     height = 24,
   ): { tex: THREE.CanvasTexture; w: number; h: number } {
+    const isRtl = this.locale === 'fa';
     const probe = document.createElement('canvas').getContext('2d')!;
-    probe.direction = 'rtl';
+    probe.direction = isRtl ? 'rtl' : 'ltr';
     probe.font = font;
     const measured = Math.min(maxWidth, Math.ceil(probe.measureText(text).width + 12));
     const { canvas, ctx } = this.makeTextCanvas(measured, height);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.direction = 'rtl';
+    ctx.direction = isRtl ? 'rtl' : 'ltr';
     ctx.font = font;
     ctx.fillStyle = color;
-    ctx.textAlign = 'right';
+    ctx.textAlign = isRtl ? 'right' : 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, measured - 2, height * 0.5 + 0.5);
+    ctx.fillText(text, isRtl ? measured - 2 : 2, height * 0.5 + 0.5);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -745,8 +788,9 @@ export class ProjectsView {
 
   private buildChipLabelTexture(label: string): { tex: THREE.CanvasTexture; w: number; h: number } {
     const font = '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
+    const isRtl = this.locale === 'fa';
     const probe = document.createElement('canvas').getContext('2d')!;
-    probe.direction = 'rtl';
+    probe.direction = isRtl ? 'rtl' : 'ltr';
     probe.font = font;
     const tw = Math.ceil(probe.measureText(label).width);
     const w = tw + CHIP_PAD_X * 2 + 2;
@@ -754,7 +798,7 @@ export class ProjectsView {
 
     const { canvas, ctx } = this.makeTextCanvas(w, h);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.direction = 'rtl';
+    ctx.direction = isRtl ? 'rtl' : 'ltr';
     ctx.font = font;
     ctx.fillStyle = '#ededeb';
     ctx.textAlign = 'center';
@@ -772,8 +816,9 @@ export class ProjectsView {
   private buildTiles(): void {
     for (let i = 0; i < INDEX_PROJECTS.length; i++) {
       const item = INDEX_PROJECTS[i];
-      const numStr = toFaDigits(String(i + 1).padStart(2, '0'));
-      const chipLabel = `${numStr}  ${item.category}`;
+      const loc = getLocalizedProject(item, this.locale);
+      const numStr = formatDigits(String(i + 1).padStart(2, '0'), this.locale);
+      const chipLabel = `${numStr}  ${loc.category}`;
       const chipData = this.buildChipLabelTexture(chipLabel);
 
       const tileMat = new THREE.ShaderMaterial({
@@ -817,9 +862,9 @@ export class ProjectsView {
       this.contentGroup.add(chipMesh);
 
       const titleInfo = this.buildTextTexture(
-        item.title,
+        loc.title,
         '500 13px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
-        '#ededeb',
+        this.theme === 'light' ? '#0f172a' : '#ededeb',
         500,
         22,
       );
@@ -838,10 +883,11 @@ export class ProjectsView {
       titleMesh.renderOrder = 3;
       this.contentGroup.add(titleMesh);
 
+      const sep = this.locale === 'fa' ? '، ' : ', ';
       const catInfo = this.buildTextTexture(
-        `${item.category}، ${item.year}`,
+        `${loc.category}${sep}${loc.year}`,
         '400 13px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
-        '#8a8a88',
+        this.theme === 'light' ? '#51627c' : '#8a8a88',
         500,
         20,
       );
@@ -926,22 +972,24 @@ export class ProjectsView {
     fb.height = h;
     fb.mesh.scale.set(w, h, 1);
 
+    const isRtl = this.locale === 'fa';
+    const pCopy = UI_COPY[this.locale].projects;
     const ctx = fb.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.direction = 'rtl';
+    ctx.direction = isRtl ? 'rtl' : 'ltr';
     ctx.font = '400 13px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
-    ctx.fillStyle = '#8a8a88';
+    ctx.fillStyle = this.theme === 'light' ? '#51627c' : '#8a8a88';
     ctx.textBaseline = 'middle';
 
     if (this.vw <= 640) {
       ctx.textAlign = 'right';
-      ctx.fillText('کای رن', w - 12, h * 0.5);
+      ctx.fillText(pCopy.footerMobileRight, w - 12, h * 0.5);
       ctx.textAlign = 'left';
-      ctx.fillText('فهرست ۱۳۹۸–۱۴۰۵', 12, h * 0.5);
+      ctx.fillText(pCopy.footerMobileLeft, 12, h * 0.5);
     } else {
       ctx.textAlign = 'center';
-      ctx.fillText('کای رن — فهرست آثار ۱۳۹۸–۱۴۰۵', w * 0.5, h * 0.5);
+      ctx.fillText(pCopy.footer, w * 0.5, h * 0.5);
     }
     fb.tex.needsUpdate = true;
   }
@@ -1019,16 +1067,19 @@ export class ProjectsView {
       tile.chipMesh.material.uniforms.uReveal.value = tile.reveal;
       tile.chipMesh.material.uniforms.uMix.value = tile.mix;
 
+      const isRtl = this.locale === 'fa';
       const titleW = tile.titleMesh.userData.w as number;
       const titleH = tile.titleMesh.userData.h as number;
       const titleTop = tile.baseY - tile.tileH - 12 - oy;
-      tile.titleMesh.position.set(tile.baseX + tile.tileW - titleW * 0.5, titleTop - titleH * 0.5, 0);
+      const titleX = isRtl ? tile.baseX + tile.tileW - titleW * 0.5 : tile.baseX + titleW * 0.5;
+      tile.titleMesh.position.set(titleX, titleTop - titleH * 0.5, 0);
       tile.titleMesh.material.opacity = tile.introOpacity;
 
       const catW = tile.catMesh.userData.w as number;
       const catH = tile.catMesh.userData.h as number;
       const catTop = titleTop - titleH - 4;
-      tile.catMesh.position.set(tile.baseX + tile.tileW - catW * 0.5, catTop - catH * 0.5, 0);
+      const catX = isRtl ? tile.baseX + tile.tileW - catW * 0.5 : tile.baseX + catW * 0.5;
+      tile.catMesh.position.set(catX, catTop - catH * 0.5, 0);
       tile.catMesh.material.opacity = tile.introOpacity;
     }
   }
@@ -1424,6 +1475,129 @@ export class ProjectsView {
     if (this.isTouch || this.vw <= 1024) {
       this.updateHoverState();
     }
+  }
+
+  public setLocale(locale: Locale): void {
+    if (this.locale === locale) return;
+    this.locale = locale;
+    const pCopy = UI_COPY[locale].projects;
+    const sep = locale === 'fa' ? '، ' : ', ';
+
+    // Fallback DOM update
+    if (this.fallbackHeadEl) {
+      this.fallbackHeadEl.innerHTML = `<strong>${pCopy.headlineStrong}</strong>${pCopy.headlineRest}`;
+    }
+    if (this.fallbackFooterEl) {
+      this.fallbackFooterEl.textContent = pCopy.footer;
+    }
+    for (const ref of this.fallbackCardRefs) {
+      const loc = getLocalizedProject(ref.item, locale);
+      const numStr = formatDigits(String(ref.idx + 1).padStart(2, '0'), locale);
+      ref.chip.textContent = `${numStr}  ${loc.category}`;
+      ref.title.textContent = loc.title;
+      ref.cat.textContent = `${loc.category}${sep}${loc.year}`;
+    }
+
+    if (!this.renderer) return;
+
+    // WebGL redraw without touching loaded video buffers or scroll position
+    this.headlineProgress.value = 0;
+    this.drawHeadline(0);
+    gsap.killTweensOf(this.headlineProgress);
+    gsap.to(this.headlineProgress, {
+      value: 1,
+      duration: this.reducedMotion ? 0 : 0.85,
+      ease: 'power2.out',
+      onUpdate: () => this.drawHeadline(this.headlineProgress.value),
+    });
+
+    for (const tile of this.tiles) {
+      const loc = getLocalizedProject(tile.item, locale);
+      const numStr = formatDigits(String(tile.index + 1).padStart(2, '0'), locale);
+      const chipData = this.buildChipLabelTexture(`${numStr}  ${loc.category}`);
+      tile.chipLabelTex.dispose();
+      tile.chipLabelTex = chipData.tex;
+      tile.chipSize = { w: chipData.w, h: chipData.h };
+      tile.chipMesh.material.uniforms.uLabel.value = chipData.tex;
+      tile.chipMesh.material.uniforms.uChipSize.value.set(chipData.w, chipData.h);
+      tile.chipMesh.scale.set(chipData.w, chipData.h, 1);
+
+      const titleInfo = this.buildTextTexture(
+        loc.title,
+        '500 13px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+        this.theme === 'light' ? '#0f172a' : '#ededeb',
+        500,
+        22,
+      );
+      tile.titleMesh.material.map?.dispose();
+      tile.titleMesh.material.map = titleInfo.tex;
+      tile.titleMesh.material.needsUpdate = true;
+      tile.titleMesh.scale.set(titleInfo.w, titleInfo.h, 1);
+      tile.titleMesh.userData.w = titleInfo.w;
+      tile.titleMesh.userData.h = titleInfo.h;
+
+      const catInfo = this.buildTextTexture(
+        `${loc.category}${sep}${loc.year}`,
+        '400 13px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
+        this.theme === 'light' ? '#51627c' : '#8a8a88',
+        500,
+        20,
+      );
+      tile.catMesh.material.map?.dispose();
+      tile.catMesh.material.map = catInfo.tex;
+      tile.catMesh.material.needsUpdate = true;
+      tile.catMesh.scale.set(catInfo.w, catInfo.h, 1);
+      tile.catMesh.userData.w = catInfo.w;
+      tile.catMesh.userData.h = catInfo.h;
+    }
+
+    this.drawFooter();
+    this.applyTileTransforms();
+  }
+
+  public setTheme(theme: ThemeMode): void {
+    if (this.theme === theme) return;
+    this.theme = theme;
+    if (!this.renderer) return;
+
+    this.drawHeadline(this.headlineProgress.value);
+    const sep = this.locale === 'fa' ? '، ' : ', ';
+    const inkColor = theme === 'light' ? '#0f172a' : '#ededeb';
+    const muteColor = theme === 'light' ? '#51627c' : '#8a8a88';
+
+    for (const tile of this.tiles) {
+      const loc = getLocalizedProject(tile.item, this.locale);
+      const titleInfo = this.buildTextTexture(
+        loc.title,
+        '500 13px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+        inkColor,
+        500,
+        22,
+      );
+      tile.titleMesh.material.map?.dispose();
+      tile.titleMesh.material.map = titleInfo.tex;
+      tile.titleMesh.material.needsUpdate = true;
+      tile.titleMesh.scale.set(titleInfo.w, titleInfo.h, 1);
+      tile.titleMesh.userData.w = titleInfo.w;
+      tile.titleMesh.userData.h = titleInfo.h;
+
+      const catInfo = this.buildTextTexture(
+        `${loc.category}${sep}${loc.year}`,
+        '400 13px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
+        muteColor,
+        500,
+        20,
+      );
+      tile.catMesh.material.map?.dispose();
+      tile.catMesh.material.map = catInfo.tex;
+      tile.catMesh.material.needsUpdate = true;
+      tile.catMesh.scale.set(catInfo.w, catInfo.h, 1);
+      tile.catMesh.userData.w = catInfo.w;
+      tile.catMesh.userData.h = catInfo.h;
+    }
+
+    this.drawFooter();
+    this.applyTileTransforms();
   }
 
   public start(): void {

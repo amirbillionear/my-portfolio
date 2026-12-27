@@ -9,6 +9,8 @@ import {
   supportsHalfFloatRT,
   waitForFonts,
 } from '../data/projects';
+import { type Locale, UI_COPY } from '../data/i18n';
+import type { ThemeMode } from '../data/theme';
 
 export interface AboutCallbacks {
   onNavigateProjects: () => void;
@@ -99,22 +101,25 @@ const LENS_FRAG = `
     float dispAmt = 1.64 * 0.004 * dispMask;
 
     vec3 bgSum = vec3(0.0);
+    float bgASum = 0.0;
     vec3 wSum = vec3(0.0);
     for (int i = 0; i < 8; i++) {
       float t = float(i) / 7.0;
       float off = (t - 0.5) * 2.0 * dispAmt;
       vec2 suv = clamp(baseUv + dirNorm * off, vec2(0.001), vec2(0.999));
-      vec3 s = texture2D(tBg, suv).rgb;
+      vec4 s = texture2D(tBg, suv);
 
       float dr = (t - 0.18) / 0.28;
       float dg = (t - 0.50) / 0.26;
       float db = (t - 0.82) / 0.28;
       vec3 w = vec3(exp(-(dr * dr)), exp(-(dg * dg)), exp(-(db * db)));
 
-      bgSum += s * w;
+      bgSum += s.rgb * w;
+      bgASum += s.a * (w.r + w.g + w.b) / 3.0;
       wSum += w;
     }
     vec3 col = bgSum / max(wSum, vec3(0.0001));
+    float bgA = clamp(bgASum / max((wSum.r + wSum.g + wSum.b) / 3.0, 0.0001), 0.0, 1.0);
 
     // White nova Gaussian center
     float novaSigma = 4.0 * 11.0 * 0.003;
@@ -139,10 +144,12 @@ const LENS_FRAG = `
     float edgeRing = exp(-(dEdge * dEdge)) * 1.053;
 
     vec3 light = vec3(nova + whiteRim) + blueCol * (ringMain + ringAura + edgeRing);
-    col += light * lightFade;
+    vec3 lit = light * lightFade;
+    col += lit;
 
     float edgeAlpha = 1.0 - smoothstep(0.95, 1.0, nd);
-    gl_FragColor = vec4(col, edgeAlpha * alphaFade);
+    float outAlpha = clamp(max(bgA, length(lit) * 1.45), 0.0, 1.0);
+    gl_FragColor = vec4(col, outAlpha * edgeAlpha * alphaFade);
   }
 `;
 
@@ -245,6 +252,8 @@ export class AboutView {
     uHover: { value: 0 },
   };
 
+  private locale: Locale = 'fa';
+  private theme: ThemeMode = 'dark';
   private isSoftwareGl = false;
   private isTouch = isTouchDevice();
   private reducedMotion = prefersReducedMotion();
@@ -329,11 +338,18 @@ export class AboutView {
     this.contextLost = false;
   };
 
-  constructor(container: HTMLElement, cb: AboutCallbacks) {
+  constructor(
+    container: HTMLElement,
+    cb: AboutCallbacks,
+    initialLocale: Locale = 'fa',
+    initialTheme: ThemeMode = 'dark',
+  ) {
     this.container = container;
     this.cb = cb;
+    this.locale = initialLocale;
+    this.theme = initialTheme;
     this.renderer = createSafeWebGLRenderer({
-      alpha: false,
+      alpha: true,
       antialias: true,
     });
     if (!this.renderer) {
@@ -346,13 +362,12 @@ export class AboutView {
     this.dpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.setClearColor(0x0c0c0d, 1);
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(this.vw, this.vh);
     this.container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0c0c0d);
 
     this.camera = new THREE.PerspectiveCamera(CAMERA_FOV, this.vw / Math.max(1, this.vh), 0.1, 100);
     this.camera.position.set(0, 0, CAMERA_Z);
@@ -388,76 +403,85 @@ export class AboutView {
     this.scheduleNextBlink();
   }
 
-  private buildFallbackUI(): void {
-    const wrap = document.createElement('div');
-    wrap.className = 'kr-fb-scroll';
-    wrap.style.touchAction = 'pan-y';
+  private populateFallbackUI(wrap: HTMLElement): void {
+    const aCopy = UI_COPY[this.locale].about;
+    wrap.innerHTML = '';
 
     const hero = document.createElement('div');
     hero.className = 'kr-fb-about-hero';
-    hero.innerHTML = `
-      <h1 class="kr-fb-about-title">
-        تبدیل سیستم‌های آرام به<br />
-        حرکتی دقیق، پویا و بی‌وقفه<br />
-        موشن™ ماندگار در ذهن‌ها.
-      </h1>
-      <p class="kr-fb-about-sub">در حال حاضر در <span>استودیو نورث‌فولد®</span></p>
-    `;
+    const h1 = document.createElement('h1');
+    h1.className = 'kr-fb-about-title';
+    aCopy.headlineLines.forEach((line, idx) => {
+      if (idx > 0) h1.appendChild(document.createElement('br'));
+      h1.appendChild(document.createTextNode(line));
+    });
+    const sub = document.createElement('p');
+    sub.className = 'kr-fb-about-sub';
+    sub.appendChild(document.createTextNode(aCopy.subPrefix));
+    const subSpan = document.createElement('span');
+    subSpan.textContent = aCopy.subLink;
+    sub.appendChild(subSpan);
+    hero.appendChild(h1);
+    hero.appendChild(sub);
     wrap.appendChild(hero);
 
     const grid = document.createElement('div');
     grid.className = 'kr-fb-stops';
 
-    const entries: Array<{ head: string; body: string }> = [
-      { head: 'موشن', body: 'فیلم‌های محصول، موشن رابط کاربری و حلقه‌های سه‌بعدی که محصول را در چند ثانیه روایت می‌کنند.' },
-      { head: 'تعاملی', body: 'وب‌سایت‌های WebGL · داستان‌های اسکرولی · توسعه خلاقانه · نمونه‌سازی سریع' },
-      { head: 'بخش یک · مهارت', body: 'ابزارها هر فصل تغییر می‌کنند، اما عادت به تمام کردن کارها هیچ‌گاه دیر نمی‌رسد.' },
-      { head: 'یادداشت استودیو، ۱۴۰۳', body: '«شلوغ بودن آسان است؛ آرامش نیازمند هنر است.»' },
-      { head: 'افتخارات', body: '۰۶ سایت برتر روز · ۰۳ جایزه موشن · ۰۲ داوری تایپوگرافی · ۱۴ سال تجربه موشن' },
-      { head: 'هویت', body: 'سیستم‌های برند و کارگردانی تایپ که در حرکت به اندازه سکون درخشان‌اند.' },
-      { head: 'بخش دو · ریتم', body: 'رابط‌های کاربری موسیقی قابل لمس‌اند؛ زمان‌بندی حس یک صفحه را می‌سازد.' },
-      { head: 'مشتریان منتخب', body: 'هالدن · اوارو · ولمو لبز · فیلدهاوس · مارلو بایکس' },
-      { head: 'یادداشت استودیو، ۱۴۰۴', body: '«عمداً چیزی را بشکنید، سپس بهترین بخش آن را نگه دارید.»' },
-    ];
-
-    for (const entry of entries) {
+    for (const stop of aCopy.stops) {
       const box = document.createElement('div');
       box.className = 'kr-fb-stop';
-      const h = document.createElement('span');
-      h.className = 'kr-fb-stop-head';
-      h.textContent = entry.head;
-      const p = document.createElement('p');
-      p.className = 'kr-fb-stop-body';
-      p.textContent = entry.body;
-      box.appendChild(h);
-      box.appendChild(p);
+
+      if (stop.type === 'contact') {
+        const ch = document.createElement('span');
+        ch.className = 'kr-fb-stop-head';
+        ch.textContent = stop.heading || '';
+        const mail = document.createElement('a');
+        mail.className = 'kr-fb-stop-link';
+        mail.href = 'mailto:hello@amir-ai.studio';
+        mail.textContent = stop.email || '';
+        const proj = document.createElement('button');
+        proj.type = 'button';
+        proj.className = 'kr-fb-stop-link';
+        proj.textContent = stop.projectsLink || '';
+        proj.addEventListener('click', () => this.cb.onNavigateProjects());
+        const note = document.createElement('span');
+        note.className = 'kr-fb-stop-head';
+        note.textContent = stop.availability || '';
+        box.appendChild(ch);
+        box.appendChild(mail);
+        box.appendChild(proj);
+        box.appendChild(note);
+      } else if (stop.type === 'quote') {
+        const h = document.createElement('span');
+        h.className = 'kr-fb-stop-head';
+        h.textContent = stop.attribution || '';
+        const p = document.createElement('p');
+        p.className = 'kr-fb-stop-body';
+        p.textContent = stop.quote || '';
+        box.appendChild(h);
+        box.appendChild(p);
+      } else {
+        const h = document.createElement('span');
+        h.className = 'kr-fb-stop-head';
+        h.textContent = stop.heading || '';
+        const p = document.createElement('p');
+        p.className = 'kr-fb-stop-body';
+        p.textContent = stop.items ? stop.items.join(' · ') : stop.body || '';
+        box.appendChild(h);
+        box.appendChild(p);
+      }
       grid.appendChild(box);
     }
 
-    const contact = document.createElement('div');
-    contact.className = 'kr-fb-stop';
-    const ch = document.createElement('span');
-    ch.className = 'kr-fb-stop-head';
-    ch.textContent = 'تماس';
-    const mail = document.createElement('a');
-    mail.className = 'kr-fb-stop-link';
-    mail.href = 'mailto:hello@krst.example';
-    mail.textContent = '← hello@krst.example';
-    const proj = document.createElement('button');
-    proj.type = 'button';
-    proj.className = 'kr-fb-stop-link';
-    proj.textContent = '← مشاهده فهرست کامل آثار';
-    proj.addEventListener('click', () => this.cb.onNavigateProjects());
-    const note = document.createElement('span');
-    note.className = 'kr-fb-stop-head';
-    note.textContent = 'رزرو پروژه از دی‌ماه';
-    contact.appendChild(ch);
-    contact.appendChild(mail);
-    contact.appendChild(proj);
-    contact.appendChild(note);
-    grid.appendChild(contact);
-
     wrap.appendChild(grid);
+  }
+
+  private buildFallbackUI(): void {
+    const wrap = document.createElement('div');
+    wrap.className = 'kr-fb-scroll';
+    wrap.style.touchAction = 'pan-y';
+    this.populateFallbackUI(wrap);
     this.container.appendChild(wrap);
     this.fallbackEl = wrap;
     this.cb.onScrollHintState('fade');
@@ -748,7 +772,7 @@ export class AboutView {
     canvas.height = Math.max(2, Math.ceil(heightPx * this.dpr));
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.direction = 'rtl';
+    ctx.direction = this.locale === 'fa' ? 'rtl' : 'ltr';
     drawFn(ctx);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -789,22 +813,23 @@ export class AboutView {
 
     this.disposeTextScene();
 
+    const isRtl = this.locale === 'fa';
+    const dir: CanvasDirection = isRtl ? 'rtl' : 'ltr';
+    const aCopy = UI_COPY[this.locale].about;
     const isPhone = this.vw <= 640;
     const isTablet = this.vw <= 1024;
 
     // 1. Headline (centered at x = 0, y = 0)
     const probe = document.createElement('canvas').getContext('2d')!;
-    probe.direction = 'rtl';
-    let fontSize = isPhone ? 46 : 64;
+    probe.direction = dir;
+    let fontSize = isPhone ? 44 : 62;
     let lines: string[] = [];
 
-    const fullHeadline =
-      'تبدیل سیستم‌های آرام به حرکتی دقیق، پویا و بی‌وقفه؛ موشن™ ماندگار در ذهن‌ها.';
+    const fullHeadline = aCopy.headlineFull;
 
     if (isTablet) {
       const words = fullHeadline.split(' ');
       const maxW = this.vw - 48;
-      // Shrink until widest word fits comfortably
       while (fontSize > 26) {
         probe.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
         let widest = 0;
@@ -815,11 +840,7 @@ export class AboutView {
       probe.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
       lines = wrapTextLines(probe, fullHeadline, maxW);
     } else {
-      lines = [
-        'تبدیل سیستم‌های آرام به',
-        'حرکتی دقیق، پویا و بی‌وقفه',
-        'موشن™ ماندگار در ذهن‌ها.',
-      ];
+      lines = aCopy.headlineLines;
     }
 
     const lineHeight = fontSize * 1.32;
@@ -831,17 +852,23 @@ export class AboutView {
     const headlineStartY = (canvasH - (totalHeadlineH + subGap + subSize)) * 0.5;
 
     const tmSize = isTablet ? 15 : 22;
+    const tmKey = aCopy.tmKeyword;
+    const tmWord = tmKey.replace('™', '');
+    const inkColor = this.theme === 'light' ? '#0f172a' : '#ededeb';
+    const muteColor = this.theme === 'light' ? '#51627c' : '#8a8a88';
+    const dimHex = this.theme === 'light' ? 0xf7faff : 0x0c0c0d;
+
     const headlineTex = this.makeLineTexture(canvasW, canvasH, (ctx) => {
-      ctx.fillStyle = '#ededeb';
+      ctx.fillStyle = inkColor;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
-      ctx.direction = 'rtl';
+      ctx.direction = dir;
 
       lines.forEach((line, idx) => {
         const y = headlineStartY + idx * lineHeight + lineHeight * 0.5;
-        if (line.includes('موشن™')) {
-          const [before, after] = line.split('موشن™');
-          const startPart = before ? `${before}موشن` : 'موشن';
+        if (line.includes(tmKey)) {
+          const [before, after] = line.split(tmKey);
+          const startPart = before ? `${before}${tmWord}` : tmWord;
           const endPart = after || '';
 
           ctx.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
@@ -855,21 +882,37 @@ export class AboutView {
 
           const tmGap = 4;
           const totalW = wStart + tmGap + wTm + wEnd;
-          // In RTL, startPart sits on the right, then ™, then endPart on the left
-          let cursorRight = canvasW * 0.5 + totalW * 0.5;
 
-          ctx.textAlign = 'right';
-          ctx.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
-          ctx.fillText(startPart, cursorRight, y);
-          cursorRight -= wStart + tmGap;
-
-          ctx.font = `400 ${tmSize}px "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
-          ctx.fillText('™', cursorRight, y - fontSize * 0.24);
-          cursorRight -= wTm;
-
-          if (endPart) {
+          if (isRtl) {
+            let cursorRight = canvasW * 0.5 + totalW * 0.5;
+            ctx.textAlign = 'right';
             ctx.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
-            ctx.fillText(endPart, cursorRight, y);
+            ctx.fillText(startPart, cursorRight, y);
+            cursorRight -= wStart + tmGap;
+
+            ctx.font = `400 ${tmSize}px "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
+            ctx.fillText('™', cursorRight, y - fontSize * 0.24);
+            cursorRight -= wTm;
+
+            if (endPart) {
+              ctx.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
+              ctx.fillText(endPart, cursorRight, y);
+            }
+          } else {
+            let cursorLeft = canvasW * 0.5 - totalW * 0.5;
+            ctx.textAlign = 'left';
+            ctx.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
+            ctx.fillText(startPart, cursorLeft, y);
+            cursorLeft += wStart + tmGap;
+
+            ctx.font = `400 ${tmSize}px "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
+            ctx.fillText('™', cursorLeft, y - fontSize * 0.24);
+            cursorLeft += wTm;
+
+            if (endPart) {
+              ctx.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
+              ctx.fillText(endPart, cursorLeft, y);
+            }
           }
           ctx.textAlign = 'center';
         } else {
@@ -879,30 +922,43 @@ export class AboutView {
         }
       });
 
-      // Subline below last line (RTL: prefix on right, link on left)
       const subY = headlineStartY + totalHeadlineH + subGap;
-      const prefix = 'در حال حاضر در ';
-      const linkText = 'استودیو نورث‌فولد®';
+      const prefix = aCopy.subPrefix;
+      const linkText = aCopy.subLink;
       ctx.font = `500 ${subSize}px "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
       ctx.letterSpacing = '0px';
       const wPre = ctx.measureText(prefix).width;
       const wLink = ctx.measureText(linkText).width;
       const totalSubW = wPre + wLink;
-      const subRight = canvasW * 0.5 + totalSubW * 0.5;
-      const subLeft = canvasW * 0.5 - totalSubW * 0.5;
 
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#8a8a88';
-      ctx.fillText(prefix, subRight, subY);
-      ctx.fillStyle = '#ededeb';
-      ctx.fillText(linkText, subRight - wPre, subY);
-
-      this.northfoldRect = {
-        x: subLeft - canvasW * 0.5 - 2,
-        y: canvasH * 0.5 - subY,
-        w: wLink + 4,
-        h: subSize + 10,
-      };
+      if (isRtl) {
+        const subRight = canvasW * 0.5 + totalSubW * 0.5;
+        const subLeft = canvasW * 0.5 - totalSubW * 0.5;
+        ctx.textAlign = 'right';
+        ctx.fillStyle = muteColor;
+        ctx.fillText(prefix, subRight, subY);
+        ctx.fillStyle = inkColor;
+        ctx.fillText(linkText, subRight - wPre, subY);
+        this.northfoldRect = {
+          x: subLeft - canvasW * 0.5 - 2,
+          y: canvasH * 0.5 - subY,
+          w: wLink + 4,
+          h: subSize + 10,
+        };
+      } else {
+        const subLeft = canvasW * 0.5 - totalSubW * 0.5;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = muteColor;
+        ctx.fillText(prefix, subLeft, subY);
+        ctx.fillStyle = inkColor;
+        ctx.fillText(linkText, subLeft + wPre, subY);
+        this.northfoldRect = {
+          x: subLeft + wPre - canvasW * 0.5 - 2,
+          y: canvasH * 0.5 - subY,
+          w: wLink + 4,
+          h: subSize + 10,
+        };
+      }
     });
 
     const headlineMesh = new THREE.Mesh(
@@ -918,11 +974,11 @@ export class AboutView {
     headlineMesh.renderOrder = 2;
     this.headlineGroup.add(headlineMesh);
 
-    // Northfold hover dim plane
+    // Sub-link hover dim plane
     const dimPlane = new THREE.Mesh(
       this.sharedGeo,
       new THREE.MeshBasicMaterial({
-        color: 0x0c0c0d,
+        color: dimHex,
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -942,7 +998,7 @@ export class AboutView {
     this.headlineGroup.add(dimPlane);
     this.northfoldDimMesh = dimPlane;
 
-    // 2. Horizontal track with 10 stops
+    // 2. Horizontal track with 10 localized stops
     const blockMaxW = isPhone ? Math.min(this.vw - 56, 300) : 440;
     const bandOffsetPx = isPhone ? 64 : 78;
 
@@ -959,7 +1015,7 @@ export class AboutView {
     const wrap = (text: string, font: string, maxW: number): string[] => {
       probe.font = font;
       probe.letterSpacing = '0px';
-      probe.direction = 'rtl';
+      probe.direction = dir;
       return wrapTextLines(probe, text, maxW);
     };
 
@@ -976,14 +1032,14 @@ export class AboutView {
           {
             text: heading,
             font: '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
-            color: '#8a8a88',
+            color: muteColor,
             heightPx: 18,
             gapBeforePx: 0,
           },
           ...bodyLines.map((t, idx) => ({
             text: t,
             font: fBody,
-            color: '#ededeb',
+            color: inkColor,
             heightPx: 32,
             gapBeforePx: idx === 0 ? 14 : 0,
           })),
@@ -1001,14 +1057,14 @@ export class AboutView {
         {
           text: heading,
           font: '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
-          color: '#8a8a88',
+          color: muteColor,
           heightPx: 18,
           gapBeforePx: 0,
         },
         ...items.map((t, idx) => ({
           text: t,
           font: '400 18px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
-          color: '#ededeb',
+          color: inkColor,
           heightPx: 27,
           gapBeforePx: idx === 0 ? 14 : 6,
         })),
@@ -1029,21 +1085,21 @@ export class AboutView {
           {
             text: heading,
             font: '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
-            color: '#8a8a88',
+            color: muteColor,
             heightPx: 18,
             gapBeforePx: 0,
           },
           {
             text: numeral,
             font: '300 68px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
-            color: '#ededeb',
+            color: inkColor,
             heightPx: 78,
             gapBeforePx: 8,
           },
           ...bodyLines.map((t, idx) => ({
             text: t,
             font: fBody,
-            color: '#ededeb',
+            color: inkColor,
             heightPx: 29,
             gapBeforePx: idx === 0 ? 10 : 0,
           })),
@@ -1066,14 +1122,14 @@ export class AboutView {
           ...qLines.map((t) => ({
             text: t,
             font: fQuote,
-            color: '#ededeb',
+            color: inkColor,
             heightPx: qStep,
             gapBeforePx: 0,
           })),
           {
             text: attribution,
             font: '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
-            color: '#8a8a88',
+            color: muteColor,
             heightPx: 18,
             gapBeforePx: 14,
           },
@@ -1081,108 +1137,77 @@ export class AboutView {
       };
     };
 
-    const stops: Array<{ kind: 'top' | 'bottom'; lines: LineSpec[] }> = [
-      makeParagraphStop(
-        'top',
-        'موشن',
-        'فیلم‌های محصول، موشن رابط کاربری و حلقه‌های سه‌بعدی که محصول را در چند ثانیه روایت می‌کنند.',
-      ),
-      makeListStop('bottom', 'تعاملی', [
-        'وب‌سایت‌های WebGL',
-        'داستان‌های اسکرولی',
-        'توسعه خلاقانه',
-        'نمونه‌سازی سریع',
-      ]),
-      makeChapterStop(
-        'top',
-        'بخش یک  ·  مهارت',
-        'I',
-        'ابزارها هر فصل تغییر می‌کنند، اما عادت به تمام کردن کارها هیچ‌گاه دیر نمی‌رسد.',
-      ),
-      makeQuoteStop('bottom', '«شلوغ بودن آسان است؛ آرامش نیازمند هنر است.»', '— یادداشت استودیو، ۱۴۰۳'),
-      {
-        kind: 'top',
+    const stops: Array<{ kind: 'top' | 'bottom'; lines: LineSpec[] }> = aCopy.stops.map((s, idx) => {
+      const kind: 'top' | 'bottom' = idx % 2 === 0 ? 'top' : 'bottom';
+      if (s.type === 'paragraph') {
+        return makeParagraphStop(kind, s.heading || '', s.body || '');
+      }
+      if (s.type === 'list') {
+        return makeListStop(kind, s.heading || '', s.items || []);
+      }
+      if (s.type === 'chapter') {
+        return makeChapterStop(kind, s.heading || '', s.numeral || 'I', s.body || '');
+      }
+      if (s.type === 'quote') {
+        return makeQuoteStop(kind, s.quote || '', s.attribution || '');
+      }
+      if (s.type === 'awards') {
+        return {
+          kind,
+          lines: [
+            {
+              text: s.heading || '',
+              font: '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+              color: muteColor,
+              heightPx: 18,
+              gapBeforePx: 0,
+            },
+            ...(s.items || []).map((t, i) => ({
+              text: t,
+              font: '400 18px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+              color: inkColor,
+              heightPx: 27,
+              gapBeforePx: i === 0 ? 14 : 8,
+            })),
+          ],
+        };
+      }
+      return {
+        kind: 'bottom' as const,
         lines: [
           {
-            text: 'افتخارات',
+            text: s.heading || '',
             font: '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
-            color: '#8a8a88',
-            heightPx: 18,
-            gapBeforePx: 0,
-          },
-          ...[
-            '۰۶  سایت برتر روز',
-            '۰۳  جایزه موشن',
-            '۰۲  داوری تایپوگرافی',
-            '۱۴  سال تجربه موشن',
-          ].map((t, idx) => ({
-            text: t,
-            font: '400 18px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
-            color: '#ededeb',
-            heightPx: 27,
-            gapBeforePx: idx === 0 ? 14 : 8,
-          })),
-        ],
-      },
-      makeParagraphStop(
-        'bottom',
-        'هویت',
-        'سیستم‌های برند و کارگردانی تایپ که در حرکت به اندازه سکون درخشان‌اند.',
-      ),
-      makeChapterStop(
-        'top',
-        'بخش دو  ·  ریتم',
-        'II',
-        'رابط‌های کاربری موسیقی قابل لمس‌اند؛ زمان‌بندی حس یک صفحه را می‌سازد.',
-      ),
-      makeListStop('bottom', 'مشتریان منتخب', [
-        'هالدن',
-        'اوارو',
-        'ولمو لبز',
-        'فیلدهاوس',
-        'مارلو بایکس',
-      ]),
-      makeQuoteStop(
-        'top',
-        '«عمداً چیزی را بشکنید، سپس بهترین بخش آن را نگه دارید.»',
-        '— یادداشت استودیو، ۱۴۰۴',
-      ),
-      {
-        kind: 'bottom',
-        lines: [
-          {
-            text: 'تماس',
-            font: '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
-            color: '#8a8a88',
+            color: muteColor,
             heightPx: 18,
             gapBeforePx: 0,
           },
           {
-            text: '← hello@krst.example',
+            text: s.email || '',
             font: '300 21px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
-            color: '#ededeb',
+            color: inkColor,
             heightPx: 32,
             gapBeforePx: 14,
-            action: 'mailto',
+            action: 'mailto' as const,
           },
           {
-            text: '← مشاهده فهرست کامل آثار',
+            text: s.projectsLink || '',
             font: '300 21px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
-            color: '#ededeb',
+            color: inkColor,
             heightPx: 32,
             gapBeforePx: 8,
-            action: 'projects',
+            action: 'projects' as const,
           },
           {
-            text: 'رزرو پروژه از دی‌ماه',
+            text: s.availability || '',
             font: '300 21px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
-            color: '#8a8a88',
+            color: muteColor,
             heightPx: 32,
             gapBeforePx: 8,
           },
         ],
-      },
-    ];
+      };
+    });
 
     let cursorXPx = this.vw * 0.5 + (isPhone ? 70 : 200);
     let maxRightPx = cursorXPx;
@@ -1195,7 +1220,7 @@ export class AboutView {
       for (const spec of stop.lines) {
         probe.font = spec.font;
         probe.letterSpacing = '0px';
-        probe.direction = 'rtl';
+        probe.direction = dir;
         const tw = Math.ceil(probe.measureText(spec.text).width + 10);
         if (tw > blockW) blockW = tw;
         totalH += spec.gapBeforePx;
@@ -1216,11 +1241,11 @@ export class AboutView {
         const tex = this.makeLineTexture(m.tw, m.spec.heightPx, (ctx) => {
           ctx.font = m.spec.font;
           ctx.letterSpacing = '0px';
-          ctx.direction = 'rtl';
+          ctx.direction = dir;
           ctx.fillStyle = m.spec.color;
-          ctx.textAlign = 'right';
+          ctx.textAlign = isRtl ? 'right' : 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillText(m.spec.text, m.tw - 2, m.spec.heightPx * 0.5 + 0.5);
+          ctx.fillText(m.spec.text, isRtl ? m.tw - 2 : 2, m.spec.heightPx * 0.5 + 0.5);
         });
 
         const mesh = new THREE.Mesh(
@@ -1240,7 +1265,7 @@ export class AboutView {
           dimMesh = new THREE.Mesh(
             this.sharedGeo,
             new THREE.MeshBasicMaterial({
-              color: 0x0c0c0d,
+              color: dimHex,
               transparent: true,
               opacity: 0,
               depthWrite: false,
@@ -1254,8 +1279,7 @@ export class AboutView {
         const baseCenterYWorld =
           blockTopYWorld - this.pxToWorldAtText(m.topOff + m.spec.heightPx * 0.5);
 
-        // Right-aligned within the block
-        const textLeftPx = blockW * 0.5 - m.tw;
+        const textLeftPx = isRtl ? blockW * 0.5 - m.tw : -blockW * 0.5;
 
         blockLines.push({
           mesh,
@@ -1528,7 +1552,7 @@ export class AboutView {
     // 3. Track contact links
     const action = this.hitTestTrackLinks(e.clientX, e.clientY);
     if (action === 'mailto') {
-      window.location.href = 'mailto:hello@krst.example';
+      window.location.href = 'mailto:hello@amir-ai.studio';
     } else if (action === 'projects') {
       this.cb.onNavigateProjects();
     }
@@ -1816,6 +1840,26 @@ export class AboutView {
     this.botUniforms.uHover.value += (this.hoverTarget - this.botUniforms.uHover.value) * hoverRate;
 
     this.updateTrackPositions();
+  }
+
+  public setLocale(locale: Locale): void {
+    if (this.locale === locale) return;
+    this.locale = locale;
+    if (this.fallbackEl) {
+      this.populateFallbackUI(this.fallbackEl);
+      return;
+    }
+    if (this.renderer && !this.disposed) {
+      void this.buildTextScene();
+    }
+  }
+
+  public setTheme(theme: ThemeMode): void {
+    if (this.theme === theme) return;
+    this.theme = theme;
+    if (this.renderer && !this.disposed) {
+      void this.buildTextScene();
+    }
   }
 
   public start(): void {

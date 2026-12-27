@@ -7,6 +7,7 @@ import {
   isTouchDevice,
   prefersReducedMotion,
 } from '../data/projects';
+import { type Locale, UI_COPY, getLocalizedProject } from '../data/i18n';
 
 export interface SphereFallbackCallbacks {
   onRevealDock: () => void;
@@ -108,6 +109,7 @@ export class SphereFallback {
 
   private perf = getPerfProfile();
   private loadQueue = new VideoLoadQueue(getPerfProfile().maxConcurrentLoads);
+  private locale: Locale = 'fa';
   private isTouch = isTouchDevice();
   private reducedMotion = prefersReducedMotion();
   private active = true;
@@ -164,16 +166,20 @@ export class SphereFallback {
   private onWheelBound = (e: WheelEvent) => this.handleWheel(e);
   private onKeyDownBound = (e: KeyboardEvent) => this.handleKeyDown(e);
 
-  constructor(container: HTMLElement, cb: SphereFallbackCallbacks) {
+  constructor(container: HTMLElement, cb: SphereFallbackCallbacks, initialLocale: Locale = 'fa') {
     this.container = container;
     this.cb = cb;
+    this.locale = initialLocale;
 
     this.root = document.createElement('div');
     this.root.className = 'kr-sphere-fb';
 
     this.wordmarkEl = document.createElement('div');
     this.wordmarkEl.className = 'kr-sphere-fb-wordmark';
-    this.wordmarkEl.textContent = 'کای‌رن';
+    const brandSpan = document.createElement('span');
+    brandSpan.className = 'amir-logo-text';
+    brandSpan.textContent = 'AMIR AI';
+    this.wordmarkEl.appendChild(brandSpan);
     this.root.appendChild(this.wordmarkEl);
 
     this.buildCards();
@@ -245,7 +251,8 @@ export class SphereFallback {
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'kr-sphere-fb-plane';
-      el.setAttribute('aria-label', item.title);
+      const loc = getLocalizedProject(item, this.locale);
+      el.setAttribute('aria-label', loc.title);
 
       const video = document.createElement('video');
       video.crossOrigin = 'anonymous';
@@ -264,7 +271,7 @@ export class SphereFallback {
 
       const fallbackTitle = document.createElement('span');
       fallbackTitle.className = 'kr-sphere-fb-fallback-label';
-      fallbackTitle.textContent = item.title;
+      fallbackTitle.textContent = loc.title;
 
       el.appendChild(poster);
       el.appendChild(video);
@@ -294,7 +301,8 @@ export class SphereFallback {
         if (this.isTouch || this.introPhase !== 'done') return;
         this.hoveredCard = card;
         if (this.zoomedCard === card) {
-          this.cb.onCursorLabel(this.overviewOpen ? 'بستن' : 'بررسی', e.clientX, e.clientY);
+          const gc = UI_COPY[this.locale].gallery;
+          this.cb.onCursorLabel(this.overviewOpen ? gc.close : gc.inspect, e.clientX, e.clientY);
         } else if (!this.zoomedCard) {
           this.cb.onHoverChange(card.item);
         }
@@ -303,7 +311,8 @@ export class SphereFallback {
       el.addEventListener('pointermove', (e) => {
         if (this.isTouch || this.introPhase !== 'done') return;
         if (this.zoomedCard === card) {
-          this.cb.onCursorLabel(this.overviewOpen ? 'بستن' : 'بررسی', e.clientX, e.clientY);
+          const gc = UI_COPY[this.locale].gallery;
+          this.cb.onCursorLabel(this.overviewOpen ? gc.close : gc.inspect, e.clientX, e.clientY);
         }
       });
 
@@ -926,6 +935,16 @@ export class SphereFallback {
 
     this.rafId = requestAnimationFrame(this.renderFrame);
   };
+
+  public setLocale(locale: Locale): void {
+    this.locale = locale;
+    for (const card of this.cards) {
+      const loc = getLocalizedProject(card.item, locale);
+      card.el.setAttribute('aria-label', loc.title);
+      const labelEl = card.el.querySelector('.kr-sphere-fb-fallback-label');
+      if (labelEl) labelEl.textContent = loc.title;
+    }
+  }
 
   public start(): void {
     if (this.active || this.disposed) return;
