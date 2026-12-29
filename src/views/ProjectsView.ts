@@ -220,7 +220,7 @@ interface TileNode {
   hasStill: boolean;
   hasVideo: boolean;
   video: HTMLVideoElement | null;
-  stillTex: THREE.CanvasTexture | null;
+  stillTex: THREE.Texture | null;
   videoTex: THREE.VideoTexture | null;
   disposeVideoTex: (() => void) | null;
   chipLabelTex: THREE.CanvasTexture;
@@ -562,7 +562,16 @@ export class ProjectsView {
       card.appendChild(title);
       card.appendChild(cat);
 
-      const triggerLoad = () => startCardLoad(media, video, poster, item.url);
+      const triggerLoad = () => {
+        const image = new Image();
+        image.onload = () => {
+          if (this.disposed) return;
+          poster.getContext('2d')?.drawImage(image, 0, 0, poster.width, poster.height);
+          media.classList.add('has-frame');
+        };
+        image.onerror = () => startCardLoad(media, video, poster, item.url);
+        image.src = `${import.meta.env.BASE_URL}posters/${item.id}.webp`;
+      };
       cardLoaders.set(media, triggerLoad);
 
       card.addEventListener('pointerenter', (e) => {
@@ -721,16 +730,16 @@ export class ProjectsView {
       const line1 = scrambleText(pCopy.headlineMobile1, progress, this.headlineSeedsA);
       const line2 = scrambleText(pCopy.headlineMobile2, progress, this.headlineSeedsB);
       ctx.textAlign = 'center';
-      ctx.font = '500 15px "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
+      ctx.font = '500 15px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
       ctx.fillText(line1, w * 0.5, 22);
-      ctx.font = '400 16px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
+      ctx.font = '400 16px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
       ctx.fillText(line2, w * 0.5, 44);
     } else {
       const partA = pCopy.headlineStrong;
       const partB = pCopy.headlineRest;
-      ctx.font = '500 16px "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
+      ctx.font = '500 16px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
       const wA = ctx.measureText(partA).width;
-      ctx.font = '400 18px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
+      ctx.font = '400 18px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
       const wB = ctx.measureText(partB).width;
       const totalW = wA + wB;
 
@@ -740,16 +749,16 @@ export class ProjectsView {
       if (isRtl) {
         const rightEdge = (w + totalW) * 0.5;
         ctx.textAlign = 'right';
-        ctx.font = '500 16px "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
+        ctx.font = '500 16px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
         ctx.fillText(sA, rightEdge, h * 0.5);
-        ctx.font = '400 18px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
+        ctx.font = '400 18px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
         ctx.fillText(sB, rightEdge - wA, h * 0.5 + 0.5);
       } else {
         const leftEdge = (w - totalW) * 0.5;
         ctx.textAlign = 'left';
-        ctx.font = '500 16px "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
+        ctx.font = '500 16px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
         ctx.fillText(sA, leftEdge, h * 0.5);
-        ctx.font = '400 18px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
+        ctx.font = '400 18px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
         ctx.fillText(sB, leftEdge + wA, h * 0.5 + 0.5);
       }
     }
@@ -787,7 +796,7 @@ export class ProjectsView {
   }
 
   private buildChipLabelTexture(label: string): { tex: THREE.CanvasTexture; w: number; h: number } {
-    const font = '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
+    const font = '500 12px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif';
     const isRtl = this.locale === 'fa';
     const probe = document.createElement('canvas').getContext('2d')!;
     probe.direction = isRtl ? 'rtl' : 'ltr';
@@ -863,7 +872,7 @@ export class ProjectsView {
 
       const titleInfo = this.buildTextTexture(
         loc.title,
-        '500 13px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+        '600 15px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
         this.theme === 'light' ? '#0f172a' : '#ededeb',
         500,
         22,
@@ -886,8 +895,8 @@ export class ProjectsView {
       const sep = this.locale === 'fa' ? '، ' : ', ';
       const catInfo = this.buildTextTexture(
         `${loc.category}${sep}${loc.year}`,
-        '400 13px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
-        this.theme === 'light' ? '#51627c' : '#8a8a88',
+        '500 13px "Studio Sans", "PeydaWeb", system-ui, sans-serif',
+        this.theme === 'light' ? '#554d42' : '#b4b1ac',
         500,
         20,
       );
@@ -978,8 +987,8 @@ export class ProjectsView {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.direction = isRtl ? 'rtl' : 'ltr';
-    ctx.font = '400 13px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
-    ctx.fillStyle = this.theme === 'light' ? '#51627c' : '#8a8a88';
+    ctx.font = '500 13px "Studio Sans", "PeydaWeb", system-ui, sans-serif';
+    ctx.fillStyle = this.theme === 'light' ? '#554d42' : '#b4b1ac';
     ctx.textBaseline = 'middle';
 
     if (this.vw <= 640) {
@@ -1141,7 +1150,17 @@ export class ProjectsView {
       const tileBot = tileTop + tile.tileH;
       if (tileBot >= loadTop && tileTop <= loadBot) {
         tile.loadStarted = true;
-        this.loadQueue.enqueue(() => this.startTileLoad(tile));
+        new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}posters/${tile.item.id}.webp`, texture => {
+          if (this.disposed || tile.hasStill) { texture.dispose(); return; }
+          texture.colorSpace = THREE.SRGBColorSpace;
+          tile.stillTex = texture;
+          tile.hasStill = true;
+          tile.tileMesh.material.uniforms.uTex.value = texture;
+          tile.chipMesh.material.uniforms.uTex.value = texture;
+          gsap.to(tile, {reveal: 1, duration: 0.35, ease: 'power2.out'});
+        }, undefined, () => {
+          if (!this.disposed && !tile.video) void this.startTileLoad(tile);
+        });
       }
     }
   }
@@ -1161,7 +1180,7 @@ export class ProjectsView {
 
       const captureStill = () => {
         window.clearTimeout(failTimer);
-        if (this.disposed || tile.hasStill) {
+        if (this.disposed || tile.hasVideo) {
           done();
           return;
         }
@@ -1186,6 +1205,7 @@ export class ProjectsView {
 
         const smart = createSmartVideoTexture(video);
 
+        tile.stillTex?.dispose();
         tile.stillTex = stillTex;
         tile.videoTex = smart.texture;
         tile.disposeVideoTex = smart.dispose;
@@ -1233,7 +1253,7 @@ export class ProjectsView {
         done();
       }, { once: true });
       video.addEventListener('loadeddata', () => {
-        if (!tile.hasStill && video.readyState >= 2) {
+        if (!tile.hasVideo && video.readyState >= 2) {
           window.setTimeout(() => captureStill(), 250);
         }
       }, { once: true });
@@ -1242,6 +1262,7 @@ export class ProjectsView {
   }
 
   private activateTileVideo(tile: TileNode): void {
+    if (!tile.video) void this.startTileLoad(tile);
     if (!tile.hasVideo || !tile.video) return;
     void tile.video.play().catch(() => undefined);
     gsap.killTweensOf(tile, 'mix');
@@ -1524,7 +1545,7 @@ export class ProjectsView {
 
       const titleInfo = this.buildTextTexture(
         loc.title,
-        '500 13px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+        '600 15px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
         this.theme === 'light' ? '#0f172a' : '#ededeb',
         500,
         22,
@@ -1538,8 +1559,8 @@ export class ProjectsView {
 
       const catInfo = this.buildTextTexture(
         `${loc.category}${sep}${loc.year}`,
-        '400 13px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
-        this.theme === 'light' ? '#51627c' : '#8a8a88',
+        '500 13px "Studio Sans", "PeydaWeb", system-ui, sans-serif',
+        this.theme === 'light' ? '#554d42' : '#b4b1ac',
         500,
         20,
       );
@@ -1563,13 +1584,13 @@ export class ProjectsView {
     this.drawHeadline(this.headlineProgress.value);
     const sep = this.locale === 'fa' ? '، ' : ', ';
     const inkColor = theme === 'light' ? '#0f172a' : '#ededeb';
-    const muteColor = theme === 'light' ? '#51627c' : '#8a8a88';
+    const muteColor = theme === 'light' ? '#554d42' : '#b4b1ac';
 
     for (const tile of this.tiles) {
       const loc = getLocalizedProject(tile.item, this.locale);
       const titleInfo = this.buildTextTexture(
         loc.title,
-        '500 13px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+        '600 15px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
         inkColor,
         500,
         22,
@@ -1583,7 +1604,7 @@ export class ProjectsView {
 
       const catInfo = this.buildTextTexture(
         `${loc.category}${sep}${loc.year}`,
-        '400 13px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
+        '500 13px "Studio Sans", "PeydaWeb", system-ui, sans-serif',
         muteColor,
         500,
         20,

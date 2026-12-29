@@ -831,13 +831,13 @@ export class AboutView {
       const words = fullHeadline.split(' ');
       const maxW = this.vw - 48;
       while (fontSize > 26) {
-        probe.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
+        probe.font = `300 ${fontSize}px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
         let widest = 0;
         for (const w of words) widest = Math.max(widest, probe.measureText(w).width);
         if (widest <= maxW) break;
         fontSize -= 2;
       }
-      probe.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
+      probe.font = `300 ${fontSize}px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
       lines = wrapTextLines(probe, fullHeadline, maxW);
     } else {
       lines = aCopy.headlineLines;
@@ -871,12 +871,12 @@ export class AboutView {
           const startPart = before ? `${before}${tmWord}` : tmWord;
           const endPart = after || '';
 
-          ctx.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
+          ctx.font = `300 ${fontSize}px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
           ctx.letterSpacing = '0px';
           const wStart = ctx.measureText(startPart).width;
           const wEnd = ctx.measureText(endPart).width;
 
-          ctx.font = `400 ${tmSize}px "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
+          ctx.font = `400 ${tmSize}px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
           ctx.letterSpacing = '0px';
           const wTm = ctx.measureText('™').width;
 
@@ -886,37 +886,37 @@ export class AboutView {
           if (isRtl) {
             let cursorRight = canvasW * 0.5 + totalW * 0.5;
             ctx.textAlign = 'right';
-            ctx.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
+            ctx.font = `300 ${fontSize}px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
             ctx.fillText(startPart, cursorRight, y);
             cursorRight -= wStart + tmGap;
 
-            ctx.font = `400 ${tmSize}px "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
+            ctx.font = `400 ${tmSize}px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
             ctx.fillText('™', cursorRight, y - fontSize * 0.24);
             cursorRight -= wTm;
 
             if (endPart) {
-              ctx.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
+              ctx.font = `300 ${fontSize}px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
               ctx.fillText(endPart, cursorRight, y);
             }
           } else {
             let cursorLeft = canvasW * 0.5 - totalW * 0.5;
             ctx.textAlign = 'left';
-            ctx.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
+            ctx.font = `300 ${fontSize}px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
             ctx.fillText(startPart, cursorLeft, y);
             cursorLeft += wStart + tmGap;
 
-            ctx.font = `400 ${tmSize}px "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
+            ctx.font = `400 ${tmSize}px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
             ctx.fillText('™', cursorLeft, y - fontSize * 0.24);
             cursorLeft += wTm;
 
             if (endPart) {
-              ctx.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
+              ctx.font = `300 ${fontSize}px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
               ctx.fillText(endPart, cursorLeft, y);
             }
           }
           ctx.textAlign = 'center';
         } else {
-          ctx.font = `300 ${fontSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
+          ctx.font = `300 ${fontSize}px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
           ctx.letterSpacing = '0px';
           ctx.fillText(line, canvasW * 0.5, y);
         }
@@ -925,7 +925,7 @@ export class AboutView {
       const subY = headlineStartY + totalHeadlineH + subGap;
       const prefix = aCopy.subPrefix;
       const linkText = aCopy.subLink;
-      ctx.font = `500 ${subSize}px "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
+      ctx.font = `500 ${subSize}px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
       ctx.letterSpacing = '0px';
       const wPre = ctx.measureText(prefix).width;
       const wLink = ctx.measureText(linkText).width;
@@ -1024,14 +1024,14 @@ export class AboutView {
       heading: string,
       body: string,
     ): { kind: 'top' | 'bottom'; lines: LineSpec[] } => {
-      const fBody = '300 21px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
+      const fBody = '300 21px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
       const bodyLines = wrap(body, fBody, Math.min(340, blockMaxW));
       return {
         kind,
         lines: [
           {
             text: heading,
-            font: '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+            font: '500 12px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
             color: muteColor,
             heightPx: 18,
             gapBeforePx: 0,
@@ -1056,14 +1056,14 @@ export class AboutView {
       lines: [
         {
           text: heading,
-          font: '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+          font: '500 12px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
           color: muteColor,
           heightPx: 18,
           gapBeforePx: 0,
         },
         ...items.map((t, idx) => ({
           text: t,
-          font: '400 18px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
+          font: '400 18px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
           color: inkColor,
           heightPx: 27,
           gapBeforePx: idx === 0 ? 14 : 6,
@@ -1077,21 +1077,21 @@ export class AboutView {
       numeral: string,
       body: string,
     ): { kind: 'top' | 'bottom'; lines: LineSpec[] } => {
-      const fBody = '300 19px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
+      const fBody = '300 19px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif';
       const bodyLines = wrap(body, fBody, Math.min(320, blockMaxW));
       return {
         kind,
         lines: [
           {
             text: heading,
-            font: '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+            font: '500 12px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
             color: muteColor,
             heightPx: 18,
             gapBeforePx: 0,
           },
           {
             text: numeral,
-            font: '300 68px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
+            font: '300 68px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
             color: inkColor,
             heightPx: 78,
             gapBeforePx: 8,
@@ -1114,7 +1114,7 @@ export class AboutView {
     ): { kind: 'top' | 'bottom'; lines: LineSpec[] } => {
       const qSize = isPhone ? 26 : 36;
       const qStep = Math.round(qSize * 1.28);
-      const fQuote = `300 ${qSize}px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
+      const fQuote = `300 ${qSize}px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif`;
       const qLines = wrap(quote, fQuote, Math.min(440, blockMaxW));
       return {
         kind,
@@ -1128,7 +1128,7 @@ export class AboutView {
           })),
           {
             text: attribution,
-            font: '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+            font: '500 12px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
             color: muteColor,
             heightPx: 18,
             gapBeforePx: 14,
@@ -1157,14 +1157,14 @@ export class AboutView {
           lines: [
             {
               text: s.heading || '',
-              font: '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+              font: '500 12px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
               color: muteColor,
               heightPx: 18,
               gapBeforePx: 0,
             },
             ...(s.items || []).map((t, i) => ({
               text: t,
-              font: '400 18px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+              font: '400 18px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
               color: inkColor,
               heightPx: 27,
               gapBeforePx: i === 0 ? 14 : 8,
@@ -1177,14 +1177,14 @@ export class AboutView {
         lines: [
           {
             text: s.heading || '',
-            font: '500 12px "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
+            font: '500 12px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif',
             color: muteColor,
             heightPx: 18,
             gapBeforePx: 0,
           },
           {
             text: s.email || '',
-            font: '300 21px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
+            font: '300 21px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
             color: inkColor,
             heightPx: 32,
             gapBeforePx: 14,
@@ -1192,7 +1192,7 @@ export class AboutView {
           },
           {
             text: s.projectsLink || '',
-            font: '300 21px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
+            font: '300 21px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
             color: inkColor,
             heightPx: 32,
             gapBeforePx: 8,
@@ -1200,7 +1200,7 @@ export class AboutView {
           },
           {
             text: s.availability || '',
-            font: '300 21px "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
+            font: '300 21px "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif',
             color: muteColor,
             heightPx: 32,
             gapBeforePx: 8,

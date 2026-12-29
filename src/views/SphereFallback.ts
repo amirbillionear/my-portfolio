@@ -210,9 +210,9 @@ export class SphereFallback {
     if (this.vw <= 640) {
       basePlane = 76;
       baseRadius = Math.max(100, this.vw * 0.5 - 24 - basePlane * 0.5);
-    } else if (this.vw <= 1440 && this.vw >= 1025) {
-      baseRadius = 250 * 0.85;
-      basePlane = 104 * 0.85;
+    } else {
+      baseRadius = Math.min(325, this.vh * 0.312, this.vw * 0.36);
+      basePlane = baseRadius * 0.436;
     }
 
     this.radius = baseRadius;
@@ -297,6 +297,32 @@ export class SphereFallback {
         opacity: 0,
       };
 
+      const still = new Image();
+      still.onload = () => {
+        if (this.disposed || card.hasFrame) return;
+        card.aspect = still.width / still.height;
+        poster.getContext('2d')?.drawImage(still,0,0,poster.width,poster.height);
+        el.classList.add('has-frame');
+        if (card.index < 10 && this.introPhase === 'wordmark') {
+          this.loadedCircleCount++;
+          const pct = Math.min(99, Math.round((this.loadedCircleCount / 10) * 100));
+          gsap.to(this.introCounterValue, {
+            value: pct,
+            duration: 0.2,
+            ease: 'power1.out',
+            overwrite: 'auto',
+            onUpdate: () => {
+              this.cb.onCounterUpdate(Math.min(99, Math.round(this.introCounterValue.value)), true);
+            },
+          });
+          if (this.loadedCircleCount >= 10) {
+            this.circleReadyToProceed = true;
+            this.maybeStartCircle();
+          }
+        }
+      };
+      still.onerror = () => { if (!this.disposed) void this.loadCardVideo(card); };
+      still.src = `${import.meta.env.BASE_URL}posters/${item.id}.webp`;
       el.addEventListener('pointerenter', (e) => {
         if (this.isTouch || this.introPhase !== 'done') return;
         this.hoveredCard = card;
@@ -410,23 +436,6 @@ export class SphereFallback {
           card.el.classList.remove('is-playing');
         }
 
-        if (card.index < 10 && this.introPhase === 'wordmark') {
-          this.loadedCircleCount++;
-          const pct = Math.min(99, Math.round((this.loadedCircleCount / 10) * 100));
-          gsap.to(this.introCounterValue, {
-            value: pct,
-            duration: 0.45,
-            ease: 'power1.out',
-            overwrite: 'auto',
-            onUpdate: () => {
-              this.cb.onCounterUpdate(Math.min(99, Math.round(this.introCounterValue.value)), true);
-            },
-          });
-          if (this.loadedCircleCount >= 10) {
-            this.circleReadyToProceed = true;
-            this.maybeStartCircle();
-          }
-        }
         done();
       };
 
@@ -484,7 +493,7 @@ export class SphereFallback {
       // Rank front-facing cards by rotated Z depth and play only the closest budget
       const candidates: Array<{ card: CardNode; nz: number }> = [];
       for (const card of this.cards) {
-        if (!card.hasFrame) continue;
+
         const rotated = applyQuat(card.pos, this.quat);
         const len = Math.hypot(rotated.x, rotated.y, rotated.z) || 1;
         candidates.push({ card, nz: rotated.z / len });
@@ -498,6 +507,7 @@ export class SphereFallback {
           (isHovered || nz > -0.15) && playingCount < this.perf.maxPlayingSphereVideos;
         if (canPlay) {
           playingCount++;
+          if (!card.loadStarted) this.loadQueue.enqueue(() => this.loadCardVideo(card));
           this.setCardPlaying(card, true);
         } else {
           this.setCardPlaying(card, false);
@@ -514,7 +524,7 @@ export class SphereFallback {
       card.pos = { ...card.sphereTarget };
       card.sizePx = this.planeSize;
       card.opacity = 1;
-      this.loadQueue.enqueue(() => this.loadCardVideo(card));
+
     }
     this.cb.onCounterUpdate(100, false);
     this.cb.onSideLabelsState('in');
@@ -534,22 +544,13 @@ export class SphereFallback {
     this.cb.onSideLabelsState('in');
     this.cb.onCounterUpdate(1, true);
 
-    // Concurrency-limited load queue so slow connections never choke
-    this.registerTimer(
-      window.setTimeout(() => {
-        if (this.disposed) return;
-        for (const card of this.cards) {
-          this.loadQueue.enqueue(() => this.loadCardVideo(card));
-        }
-      }, 180),
-    );
-
+    // Local stills drive the intro. Only fetch full videos for visible or opened work.
     this.registerTimer(
       window.setTimeout(() => {
         if (this.disposed) return;
         this.introMinTimeMet = true;
         this.maybeStartCircle();
-      }, 1800),
+      }, 550),
     );
 
     this.registerTimer(
@@ -587,22 +588,22 @@ export class SphereFallback {
       const card = this.cards[i];
       card.sizePx = 0.01;
       card.opacity = 0;
-      const delay = i * 0.09;
-      gsap.to(card, { opacity: 1, duration: 0.9, delay, ease: 'power3.out' });
-      gsap.to(card, { sizePx: 70, duration: 0.9, delay, ease: 'back.out(1.7)' });
+      const delay = i * 0.045;
+      gsap.to(card, { opacity: 1, duration: 0.52, delay, ease: 'power3.out' });
+      gsap.to(card, { sizePx: 70, duration: 0.52, delay, ease: 'back.out(1.7)' });
     }
 
     this.registerTimer(
       window.setTimeout(() => {
         if (this.disposed) return;
-        gsap.to(this.circleSpinMult, { value: 7.3, duration: 1.0, ease: 'power2.in' });
+        gsap.to(this.circleSpinMult, { value: 7.3, duration: 0.52, ease: 'power2.in' });
         this.registerTimer(
           window.setTimeout(() => {
             if (this.disposed) return;
             this.startCollapse();
-          }, 780),
+          }, 370),
         );
-      }, 1200),
+      }, 620),
     );
   }
 
@@ -615,19 +616,19 @@ export class SphereFallback {
     for (let i = 0; i < 10; i++) {
       const card = this.cards[i];
       card.introPos = { ...card.pos };
-      const delay = i * 0.05;
-      longestEnd = Math.max(longestEnd, delay + 1.15);
+      const delay = i * 0.023;
+      longestEnd = Math.max(longestEnd, delay + 0.59);
       gsap.to(card.pos, {
         x: card.stackPos.x,
         y: card.stackPos.y,
         z: card.stackPos.z,
-        duration: 1.15,
+        duration: 0.59,
         delay,
         ease: 'power2.inOut',
       });
       gsap.to(card, {
         sizePx: this.centerScalePx,
-        duration: 1.15,
+        duration: 0.59,
         delay,
         ease: 'power2.inOut',
       });
@@ -637,7 +638,7 @@ export class SphereFallback {
       window.setTimeout(() => {
         if (this.disposed) return;
         this.startExplode();
-      }, (longestEnd + 0.15) * 1000),
+      }, (longestEnd + 0.08) * 1000),
     );
   }
 
@@ -677,6 +678,7 @@ export class SphereFallback {
   }
 
   private openZoom(card: CardNode): void {
+    void this.loadCardVideo(card);
     this.zoomedCard = card;
     this.overviewOpen = false;
     this.hasInteracted = true;

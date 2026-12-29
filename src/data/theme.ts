@@ -26,6 +26,6 @@ export function applyDocumentTheme(theme: ThemeMode): void {
   document.documentElement.dataset.theme = theme;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', theme === 'light' ? '#f8fbff' : '#06070c');
+    metaTheme.setAttribute('content', theme === 'light' ? '#fcfbf8' : '#07080d');
   }
 }

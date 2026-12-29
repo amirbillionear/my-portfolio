@@ -90,7 +90,7 @@ export function AmbientBackdrop({ theme }: AmbientBackdropProps) {
     const reduced = prefersReducedMotion();
     let vw = window.innerWidth;
     let vh = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, vw <= 640 ? 1.5 : 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, vw <= 640 ? 1 : 1.25);
     let rafId = 0;
     let lastTime = 0;
     let elapsed = 0;
@@ -191,11 +191,12 @@ export function AmbientBackdrop({ theme }: AmbientBackdropProps) {
     const resize = () => {
       vw = window.innerWidth;
       vh = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, vw <= 640 ? 1.5 : 2);
+      dpr = Math.min(window.devicePixelRatio || 1, vw <= 640 ? 1 : 1.25);
       canvas.width = Math.max(1, Math.floor(vw * dpr));
       canvas.height = Math.max(1, Math.floor(vh * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       seedParticles();
+      if (reduced) tick(performance.now());
     };
 
     const drawGalaxyDark = (dt: number) => {
@@ -467,6 +468,7 @@ export function AmbientBackdrop({ theme }: AmbientBackdropProps) {
     };
 
     const tick = (now: number) => {
+      if (!reduced && lastTime && now - lastTime < 32) { rafId = requestAnimationFrame(tick); return; }
       const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0.016;
       lastTime = now;
       elapsed += dt;
@@ -492,7 +494,7 @@ export function AmbientBackdrop({ theme }: AmbientBackdropProps) {
     resize();
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
-    rafId = requestAnimationFrame(tick);
+    if (!reduced) rafId = requestAnimationFrame(tick);
 
     return () => {
       cancelAnimationFrame(rafId);

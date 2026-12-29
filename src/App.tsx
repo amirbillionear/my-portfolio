@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import gsap from 'gsap';
 import { Dock } from './components/Dock';
 import { BrandMark } from './components/BrandMark';
@@ -41,6 +42,33 @@ function parseHashRoute(): RouteId {
   if (raw === 'about') return 'about';
   return 'gallery';
 }
+
+  function glitchRows(outgoing: boolean) {
+    const rows=document.querySelectorAll<HTMLElement>(
+      '.kr-morph-target,.kr-dock-tab-num,.kr-fb-headline,.kr-fb-card-title,.kr-fb-card-cat,.kr-fb-chip,.kr-fb-footer,.kr-fb-about-hero,.kr-fb-stops,.view-section:not([aria-hidden=true]):not(:first-of-type) .view-canvas-host canvas'
+    );
+    for(const el of rows){
+      const rect=el.getBoundingClientRect();
+      if(el.closest('[aria-hidden=true].view-section') || !rect.width || rect.bottom<0 || rect.top>innerHeight) continue;
+      const delay=Math.round((outgoing?125:220)*Math.max(0,rect.top)/innerHeight);
+      const cuts=['0 100','5 21 38 60 77 94','0 35 48 69 83 100','18 44 55 74 79 92','0 22 30 88 93 100','0 100'];
+      const frames=cuts.map((cut,i)=>{
+        const [a,b,c,d,e,f]=cut.split(' ');
+        return {
+          clipPath:c?'polygon(0 '+a+'%,100% '+a+'%,100% '+b+'%,0 '+b+'%,0 '+c+'%,100% '+c+'%,100% '+d+'%,0 '+d+'%,0 '+e+'%,100% '+e+'%,100% '+f+'%,0 '+f+'%)':'inset(0)',
+          translate:[0,8,-5,4,-2,0][i]+'px 0',
+          opacity:i===0?0:Number(getComputedStyle(el).opacity),
+          textShadow:i>0&&i<5?'2px 0 #bd784a,-2px 0 #478888':'none'
+        };
+      });
+      const effect=el.animate(frames,{
+        duration:outgoing?160:350,delay,easing:'steps(10,end)',
+        direction:outgoing?'reverse':'normal',fill:outgoing?'forwards':'backwards'
+      });
+      if(outgoing) outgoingEffects.push(effect);
+    }
+  }
+  const outgoingEffects: Animation[]=[];
 
 export default function App() {
   const [activeRoute, setActiveRoute] = useState<RouteId>(() => parseHashRoute());
@@ -169,16 +197,18 @@ export default function App() {
     }
 
     setIsLangSwitching(true);
-    document.body.classList.add('is-lang-switching');
+    glitchRows(true);
 
     langTimerRef.current = window.setTimeout(() => {
-      applySwitch();
+      outgoingEffects.splice(0).forEach(effect=>effect.cancel());
+      flushSync(applySwitch);
+      glitchRows(false);
       langTimerRef.current = window.setTimeout(() => {
-        document.body.classList.remove('is-lang-switching');
+        outgoingEffects.splice(0).forEach(effect=>effect.cancel());
         setIsLangSwitching(false);
         langTimerRef.current = null;
-      }, 90);
-    }, 240);
+      }, 590);
+    }, 285);
   }, [isLangSwitching]);
 
   const commitTheme = useCallback((next: ThemeMode) => {
@@ -634,7 +664,7 @@ export default function App() {
 
     return () => {
       if (langTimerRef.current !== null) window.clearTimeout(langTimerRef.current);
-      document.body.classList.remove('is-lang-switching');
+      outgoingEffects.splice(0).forEach(effect=>effect.cancel());
       window.removeEventListener('hashchange', onHashChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       scrollArrowTweenRef.current?.kill();
@@ -673,18 +703,18 @@ export default function App() {
         ariaLabel={copy.brandAria}
       />
 
-      {/* Fixed Top-Left Controls: Bilingual Switcher + Icon-Only Star/Sun Theme Switcher */}
-      <div className="amir-top-left-controls" dir="ltr">
+      {/* Fixed Top-Left Controls: Bilingual Switcher + Moon/Sun Theme Switcher */}
+      <div className={`amir-top-left-controls${chromeVisible ? " is-visible" : ""}`} dir="ltr">
         <LanguageSwitcher
           locale={locale}
           visible={chromeVisible}
-          switching={isLangSwitching}
+          switching={isLangSwitching || Boolean(liquidJob)}
           onChange={handleLanguageChange}
         />
         <ThemeSwitcher
           theme={theme}
           visible={chromeVisible}
-          switching={Boolean(liquidJob)}
+          switching={Boolean(liquidJob) || isLangSwitching}
           onChange={handleThemeChange}
         />
       </div>

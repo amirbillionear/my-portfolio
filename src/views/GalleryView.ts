@@ -201,7 +201,7 @@ export class GalleryView {
     this.isSoftwareGl = isSoftwareGlContext(gl);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(0x0c0c0d, 0);
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.perf.isLowEndDevice ? 1 : 1.6));
     this.renderer.setSize(this.vw, this.vh);
     this.container.appendChild(this.renderer.domElement);
 
@@ -238,9 +238,9 @@ export class GalleryView {
     if (this.vw <= 640) {
       basePlane = 72;
       baseRadius = Math.max(96, this.vw * 0.5 - 24 - basePlane * 0.5);
-    } else if (this.vw <= 1440 && this.vw >= 1025) {
-      baseRadius = 250 * 0.8;
-      basePlane = 104 * 0.8;
+    } else {
+      baseRadius = Math.min(325, this.vh * 0.312, this.vw * 0.36);
+      basePlane = baseRadius * 0.436;
     }
 
     this.radiusX = baseRadius;
@@ -332,6 +332,32 @@ export class GalleryView {
         introPos: new THREE.Vector3(),
       };
 
+      new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}posters/${item.id}.webp`, still => {
+        if (this.disposed || node.hasFrame) { still.dispose(); return; }
+        still.colorSpace = THREE.SRGBColorSpace;
+        material.color.setHex(0xffffff);
+        material.map = still;
+        material.needsUpdate = true;
+        node.aspect = still.image.width / still.image.height;
+        node.disposeTex = () => still.dispose();
+        if (node.index < 10 && this.introPhase === 'wordmark') {
+          this.loadedCircleCount++;
+          const pct = Math.min(99, Math.round((this.loadedCircleCount / 10) * 100));
+          gsap.to(this.introCounterValue, {
+            value: pct,
+            duration: 0.2,
+            ease: 'power1.out',
+            overwrite: 'auto',
+            onUpdate: () => {
+              this.cb.onCounterUpdate(Math.min(99, Math.round(this.introCounterValue.value)), true);
+            },
+          });
+          if (this.loadedCircleCount >= 10) {
+            this.circleReadyToProceed = true;
+            this.maybeStartCircle();
+          }
+        }
+      }, undefined, () => { if (!this.disposed) void this.startVideoLoad(node); });
       this.planes.push(node);
       this.planeMeshes.push(mesh);
     }
@@ -341,11 +367,11 @@ export class GalleryView {
 
   private buildWordmark(): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
     const canvas = document.createElement('canvas');
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.perf.isLowEndDevice ? 1 : 1.6);
     const fontSize = 52;
     const ctx = canvas.getContext('2d')!;
     ctx.direction = 'ltr';
-    ctx.font = `600 ${fontSize}px "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
+    ctx.font = `600 ${fontSize}px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
     const text = 'AMIR AI';
     if ('letterSpacing' in ctx) {
       (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '9px';
@@ -360,7 +386,7 @@ export class GalleryView {
 
     ctx.scale(dpr, dpr);
     ctx.direction = 'ltr';
-    ctx.font = `600 ${fontSize}px "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
+    ctx.font = `600 ${fontSize}px "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif`;
     if ('letterSpacing' in ctx) {
       (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '9px';
     }
@@ -411,7 +437,7 @@ export class GalleryView {
       node.opacity = 1;
       node.sizePx = this.planeSize;
       node.mesh.material.opacity = 1;
-      this.startVideoLoad(node);
+
     }
     this.cb.onSideLabelsState('in');
     this.cb.onCounterUpdate(100, false);
@@ -439,23 +465,13 @@ export class GalleryView {
     this.cb.onSideLabelsState('in');
     this.cb.onCounterUpdate(1, true);
 
-    // Begin prioritized video loading 200ms into intro (never floods slow connections)
-    this.registerTimer(
-      window.setTimeout(() => {
-        if (this.disposed) return;
-        for (const node of this.planes) {
-          this.loadQueue.enqueue(() => this.startVideoLoad(node));
-        }
-      }, 200),
-    );
-
-    // Minimum 2s before circle starts
+    // Local stills drive the intro. Only fetch full videos for visible or opened work.
     this.registerTimer(
       window.setTimeout(() => {
         if (this.disposed) return;
         this.introMinTimeMet = true;
         this.maybeStartCircle();
-      }, 2000),
+      }, 550),
     );
 
     // Adaptive timeout so intro always progresses cleanly on weak internet
@@ -496,6 +512,7 @@ export class GalleryView {
         const smart = createSmartVideoTexture(video);
         smart.texture.repeat.set(1, 1);
         smart.texture.offset.set(0, 0);
+        node.disposeTex?.();
         node.texture = smart.texture;
         node.disposeTex = smart.dispose;
         node.mesh.material.color.setHex(0xffffff);
@@ -504,23 +521,6 @@ export class GalleryView {
 
         void video.play().catch(() => undefined);
 
-        if (node.index < 10 && this.introPhase === 'wordmark') {
-          this.loadedCircleCount++;
-          const pct = Math.min(99, Math.round((this.loadedCircleCount / 10) * 100));
-          gsap.to(this.introCounterValue, {
-            value: pct,
-            duration: 0.5,
-            ease: 'power1.out',
-            overwrite: 'auto',
-            onUpdate: () => {
-              this.cb.onCounterUpdate(Math.min(99, Math.round(this.introCounterValue.value)), true);
-            },
-          });
-          if (this.loadedCircleCount >= 10) {
-            this.circleReadyToProceed = true;
-            this.maybeStartCircle();
-          }
-        }
         done();
       };
 
@@ -570,11 +570,11 @@ export class GalleryView {
       node.sizePx = 0.01;
       node.opacity = 0;
       node.mesh.material.opacity = 0;
-      const delay = i * 0.1;
+      const delay = i * 0.045;
 
       gsap.to(node, {
         opacity: 1,
-        duration: 1.0,
+        duration: 0.52,
         delay,
         ease: 'power3.out',
         onUpdate: () => {
@@ -583,30 +583,30 @@ export class GalleryView {
       });
       gsap.to(node, {
         sizePx: 70,
-        duration: 1.0,
+        duration: 0.52,
         delay,
         ease: 'back.out(1.7)',
       });
     }
 
-    // 1.3s later ramp spin to 7.3x over 1s power2.in
+    // Accelerate the orbit before folding into the central stack.
     this.registerTimer(
       window.setTimeout(() => {
         if (this.disposed) return;
         gsap.to(this.circleSpinMult, {
           value: 7.3,
-          duration: 1.0,
+          duration: 0.52,
           ease: 'power2.in',
         });
 
-        // 0.8s after ramp starts -> wordmark fade, side labels out, collapse
+
         this.registerTimer(
           window.setTimeout(() => {
             if (this.disposed) return;
             this.startCollapse();
-          }, 800),
+          }, 370),
         );
-      }, 1300),
+      }, 620),
     );
   }
 
@@ -635,32 +635,32 @@ export class GalleryView {
     for (let i = 0; i < 10; i++) {
       const node = this.planes[i];
       node.introPos.copy(node.pos);
-      const delay = i * 0.05;
-      const end = delay + 1.25;
+      const delay = i * 0.023;
+      const end = delay + 0.59;
       if (end > longestEnd) longestEnd = end;
 
       gsap.to(node.pos, {
         x: node.stackPos.x,
         y: node.stackPos.y,
         z: node.stackPos.z,
-        duration: 1.25,
+        duration: 0.59,
         delay,
         ease: 'power2.inOut',
       });
       gsap.to(node, {
         sizePx: this.centerScalePx,
-        duration: 1.25,
+        duration: 0.59,
         delay,
         ease: 'power2.inOut',
       });
     }
 
-    // 0.2s after collapse ends -> explode into Fibonacci sphere
+    // Expand the stack into the sphere.
     this.registerTimer(
       window.setTimeout(() => {
         if (this.disposed) return;
         this.startExplode();
-      }, (longestEnd + 0.2) * 1000),
+      }, (longestEnd + 0.08) * 1000),
     );
   }
 
@@ -726,7 +726,7 @@ export class GalleryView {
       let playingCount = 0;
       const candidates: Array<{ node: PlaneNode; nz: number }> = [];
       for (const node of this.planes) {
-        if (!node.hasFrame) continue;
+
         _vecA.copy(node.pos).applyQuaternion(this.sphereGroup.quaternion);
         const len = _vecA.length();
         const nz = len > 0.0001 ? _vecA.z / len : 0;
@@ -739,7 +739,8 @@ export class GalleryView {
         const canPlay = !shouldPauseFar && playingCount < this.perf.maxPlayingSphereVideos;
         if (canPlay) {
           playingCount++;
-          if (nz > -0.1 && node.video.paused) {
+          if (!node.loadStarted) this.loadQueue.enqueue(() => this.startVideoLoad(node));
+          if (nz > -0.1 && node.hasFrame && node.video.paused) {
             void node.video.play().catch(() => undefined);
           }
         } else if (!node.video.paused) {
@@ -916,6 +917,7 @@ export class GalleryView {
   }
 
   private openZoom(node: PlaneNode): void {
+    void this.startVideoLoad(node);
     this.zoomedNode = node;
     this.overviewOpen = false;
     this.hasInteracted = true;
@@ -1239,7 +1241,7 @@ export class GalleryView {
     this.camera.aspect = this.vw / Math.max(1, this.vh);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.vw, this.vh);
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.perf.isLowEndDevice ? 1 : 1.6));
     this.computeLayout();
   }
 

@@ -1,44 +1,58 @@
 @import "tailwindcss";
+@font-face {
+  font-family: "Studio Sans";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0020-007E,U+00A0-00FF;
+}
+@font-face {
+  font-family: "Studio Display";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0020-007E,U+00A0-00FF;
+}
 
 /* Minimal Luxury Persian Typography — Self-hosted from amirbillionear/amirbillionear */
 @font-face {
   font-family: "PeydaWeb";
   font-style: normal;
   font-weight: 400;
-  font-display: block;
-  src: url("/my-portfolio/fonts/PeydaWeb-Regular.woff2") format("woff2");
+  font-display: swap;
+  src: url("/fonts/PeydaWeb-Regular.woff2") format("woff2");
 }
 
 @font-face {
   font-family: "PeydaWeb";
   font-style: normal;
   font-weight: 500;
-  font-display: block;
-  src: url("/my-portfolio/fonts/PeydaWeb-Medium.woff2") format("woff2");
+  font-display: swap;
+  src: url("/fonts/PeydaWeb-Medium.woff2") format("woff2");
 }
 
 @font-face {
   font-family: "PeydaWeb";
   font-style: normal;
   font-weight: 600;
-  font-display: block;
-  src: url("/my-portfolio/fonts/PeydaWeb-SemiBold.woff2") format("woff2");
+  font-display: swap;
+  src: url("/fonts/PeydaWeb-SemiBold.woff2") format("woff2");
 }
 
 @font-face {
   font-family: "DoranFaNum";
   font-style: normal;
   font-weight: 300;
-  font-display: block;
-  src: url("/my-portfolio/fonts/DoranFaNum-Light.woff2") format("woff2");
+  font-display: swap;
+  src: url("/fonts/DoranFaNum-Light.woff2") format("woff2");
 }
 
 @font-face {
   font-family: "DoranFaNum";
   font-style: normal;
   font-weight: 400;
-  font-display: block;
-  src: url("/my-portfolio/fonts/DoranFaNum-Regular.woff2") format("woff2");
+  font-display: swap;
+  src: url("/fonts/DoranFaNum-Regular.woff2") format("woff2");
 }
 
 :root {
@@ -48,8 +62,8 @@
   --pill: #1c1c1e;
   --pill-h: #262628;
   --line: #232325;
-  --sans: "PeydaWeb", ui-sans-serif, system-ui, sans-serif;
-  --serif: "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif;
+  --sans: "Studio Sans", "PeydaWeb", ui-sans-serif, system-ui, sans-serif;
+  --serif: "Studio Display", "DoranFaNum", "PeydaWeb", ui-serif, Georgia, serif;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1480,130 +1494,6 @@ a {
   animation: amirPulseDot 2.1s ease-in-out infinite;
 }
 
-/* Fixed top-left control cluster: FA/EN switcher + Star/Sun theme switcher */
-.amir-top-left-controls {
-  position: fixed;
-  top: 18px;
-  left: 22px;
-  right: auto;
-  z-index: 48;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  direction: ltr;
-}
-
-.amir-lang-switcher,
-.amir-theme-switcher {
-  position: relative;
-  display: inline-grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  padding: 4px;
-  border-radius: 10px;
-  background: rgba(20, 20, 24, 0.62);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  opacity: 0;
-  transform: translateY(-10px);
-  pointer-events: none;
-  transition:
-    opacity 0.7s var(--ease),
-    transform 0.7s var(--ease),
-    border-color 0.25s var(--ease),
-    background-color 0.35s var(--ease),
-    box-shadow 0.35s var(--ease);
-}
-
-.amir-lang-switcher.is-visible,
-.amir-theme-switcher.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-  pointer-events: auto;
-}
-
-.amir-lang-thumb,
-.amir-theme-thumb {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc(50% - 4px);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  pointer-events: none;
-  transition: transform 0.45s var(--ease), background-color 0.3s var(--ease), border-color 0.3s var(--ease);
-}
-
-.amir-lang-thumb.is-en,
-.amir-theme-thumb.is-light {
-  transform: translateX(100%);
-}
-
-.amir-lang-btn {
-  position: relative;
-  z-index: 1;
-  min-width: 38px;
-  height: 26px;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: var(--mute);
-  font-family: var(--sans);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  transition: color 0.3s var(--ease);
-}
-
-.amir-lang-btn.is-active {
-  color: var(--ink);
-}
-
-.amir-theme-btn {
-  position: relative;
-  z-index: 1;
-  width: 30px;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--mute);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: color 0.3s var(--ease), transform 0.35s var(--ease);
-}
-
-.amir-theme-btn:hover {
-  transform: scale(1.08);
-}
-
-.amir-theme-btn.is-active {
-  color: var(--ink);
-}
-
-.amir-theme-btn .amir-icon-star,
-.amir-theme-btn .amir-icon-sun {
-  transition: transform 0.5s var(--ease), filter 0.35s var(--ease);
-}
-
-.amir-theme-btn.is-active .amir-icon-star {
-  color: #dbeafe;
-  filter: drop-shadow(0 0 6px rgba(147, 197, 253, 0.72));
-}
-
-.amir-theme-btn.is-active .amir-icon-sun {
-  color: #2563eb;
-  transform: rotate(30deg);
-  filter: drop-shadow(0 0 7px rgba(59, 130, 246, 0.55));
-}
-
 /* Living Ambient Backdrop & Liquid Theme Transition */
 .amir-ambient-backdrop {
   position: fixed;
@@ -1765,42 +1655,6 @@ a {
   border-color: rgba(37, 99, 235, 0.18);
 }
 
-/* Smooth blur + slide morph during language switch */
-.kr-morph-target {
-  transition:
-    opacity 0.32s var(--ease),
-    filter 0.32s var(--ease),
-    transform 0.38s var(--ease);
-}
-
-body.is-lang-switching .kr-morph-target,
-body.is-lang-switching .view-canvas-host canvas,
-body.is-lang-switching .kr-fb-headline,
-body.is-lang-switching .kr-fb-card-title,
-body.is-lang-switching .kr-fb-card-cat,
-body.is-lang-switching .kr-fb-chip,
-body.is-lang-switching .kr-fb-footer,
-body.is-lang-switching .kr-fb-about-hero,
-body.is-lang-switching .kr-fb-stops {
-  opacity: 0 !important;
-  filter: blur(5px) !important;
-  transform: translateY(-4px) !important;
-}
-
-.view-canvas-host canvas,
-.kr-fb-headline,
-.kr-fb-card-title,
-.kr-fb-card-cat,
-.kr-fb-chip,
-.kr-fb-footer,
-.kr-fb-about-hero,
-.kr-fb-stops {
-  transition:
-    opacity 0.36s var(--ease),
-    filter 0.36s var(--ease),
-    transform 0.38s var(--ease);
-}
-
 @media (max-width: 640px) {
   .amir-top-brand {
     top: 12px;
@@ -1812,28 +1666,6 @@ body.is-lang-switching .kr-fb-stops {
   .amir-top-brand .amir-logo-text {
     font-size: 11px;
     letter-spacing: 0.13em;
-  }
-
-  .amir-top-left-controls {
-    top: 12px;
-    left: 12px;
-    gap: 6px;
-  }
-
-  .amir-lang-switcher,
-  .amir-theme-switcher {
-    padding: 3px;
-  }
-
-  .amir-lang-btn {
-    min-width: 34px;
-    height: 24px;
-    font-size: 10px;
-  }
-
-  .amir-theme-btn {
-    width: 26px;
-    height: 24px;
   }
 
   .kr-gallery-pip {
@@ -2285,3 +2117,61 @@ html[dir="ltr"] .amir-profile-progress > span {
   }
 }
 
+
+/* Shared glass controls */
+:root{--metal:#dfc599;--glass:rgba(17,18,24,.87);--rim:rgba(245,232,208,.19);--mute:#b5b4bc}
+:root[data-theme=light]{--metal:#835e30;--glass:rgba(255,255,255,.91);--rim:#ded8ce;--ink:#221f1c;--mute:#615d56;--bg:#fcfbf8}
+.amir-top-left-controls{
+  position:fixed;z-index:48;top:max(18px,env(safe-area-inset-top));left:22px;
+  display:flex;align-items:center;gap:2px;padding:4px;
+  opacity:0;pointer-events:none;transition:opacity .38s ease;
+}
+.amir-top-left-controls.is-visible{opacity:1;pointer-events:auto}
+.amir-top-left-controls, :root .amir-top-brand, :root .kr-dock{
+  background:var(--glass);border-radius:50px;border:1px solid var(--rim);
+  box-shadow:0 10px 34px #06071018,inset 0 1px #ffffff08;
+  backdrop-filter:blur(16px);
+}
+:root .amir-top-brand{height:44px;padding-inline:18px}
+.amir-top-left-controls button{
+  display:grid;place-items:center;position:relative;width:34px;height:34px;
+  color:var(--ink);border-radius:50%;cursor:pointer;
+  transition:background .22s,color .22s;
+}
+.amir-top-left-controls button:hover{color:var(--metal)}
+.amir-top-left-controls button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.amir-top-left-controls button:focus-visible{outline:2px solid var(--metal);outline-offset:2px}
+.amir-top-left-controls svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.amir-top-left-controls #language{width:46px;margin-right:5px;font:650 13px var(--sans);letter-spacing:.06em}
+.amir-top-left-controls #language:lang(fa){font:500 14px PeydaWeb;letter-spacing:0}
+#language::after{content:"";position:absolute;right:-2px;top:8px;bottom:8px;border-right:1px solid var(--rim)}
+:root .kr-dock{padding:6px;gap:6px}
+:root .kr-dock-tab,:root .kr-dock-menu-btn,:root .kr-dock-brand{border-radius:40px}
+:root .kr-dock-tab.is-active{background:var(--ink);color:var(--bg)}
+.kr-dock-tab-label{font:500 15px/1.5 var(--sans)}
+.kr-dock-tab-num{font:500 13px/1.4 var(--sans)}
+.kr-gallery-hint,.kr-gallery-side{font:500 14px/1.6 var(--sans)}
+.kr-gallery-hint{bottom:86px}
+.kr-gallery-caption-title,.kr-menu-row{font-size:21px;line-height:1.5}
+:root .amir-pulse-dot,:root[data-theme=light] .amir-pulse-dot{background:var(--metal)}
+:root[data-theme=light] .amir-logo-text{background-image:linear-gradient(110deg,#28221c 30%,#966c36,#28221c 70%)}
+:root[data-theme=light] .amir-ambient-backdrop{filter:grayscale(.85) sepia(.06)}
+@media(max-width:640px){
+  .amir-top-left-controls{left:12px;top:max(12px,env(safe-area-inset-top));padding:3px}
+  :root .amir-top-brand{height:42px;padding-inline:12px}
+  :root .kr-dock{gap:2px;padding:4px}
+  .kr-gallery-hint{font-size:13px;bottom:76px}
+}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-new(root){z-index:2}
+:root[data-theme=light] .kr-dock-tab.is-active{background:var(--ink);color:var(--bg)}
+@media(min-width:680px){
+  :root .kr-dock-tab-label{max-width:145px;opacity:1;margin-inline-start:5px;font-size:16px}
+  :root .kr-dock-tab{height:38px;padding-inline:16px}
+  :root .kr-dock-tab-num{font-size:11px;opacity:.76;transform:translateY(-4px)}
+  :root .kr-dock-tab:not(.is-active) .kr-dock-tab-num{color:var(--metal)}
+  .kr-gallery-hint{bottom:94px}
+}
+.kr-pip-stage, .kr-gallery-pip .kr-pip-chrome{--ink:#faf9f5;--mute:#e3e1dc}
+.kr-scroll-hint{bottom:92px;font-size:13px}
+:root[data-theme=light] .kr-lightbox{background:rgba(252,251,248,.97)}

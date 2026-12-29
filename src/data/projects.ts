@@ -179,7 +179,7 @@ export function getPerfProfile(): PerfProfile {
     maxConcurrentLoads: isSlowNetwork ? 2 : 3,
     // Keep only front-most videos decoding so playback stays silky-smooth with zero lag
     maxPlayingSphereVideos: isLowEndDevice || isSlowNetwork ? 2 : 4,
-    introTimeoutMs: isSlowNetwork ? 7500 : 10000,
+    introTimeoutMs: isSlowNetwork ? 1800 : 1350,
   };
   return cachedPerf;
 }
@@ -458,7 +458,7 @@ export function scheduleAfterDraw(
   }
 }
 
-export function waitForFonts(timeoutMs = 2500): Promise<void> {
+export function waitForFonts(timeoutMs = 850): Promise<void> {
   if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
     return Promise.race([
       document.fonts.ready.then(() => undefined),
